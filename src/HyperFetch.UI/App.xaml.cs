@@ -65,6 +65,7 @@ public partial class App : Application
                 });
                 services.AddSingleton<IDownloadService, HttpDownloadService>();
                 services.AddSingleton<ICatalogSource, RssAtomCatalogSource>();
+                services.AddSingleton<ICatalogSource, HtmlCatalogSource>();
                 services.AddSingleton<ITorrentService>(serviceProvider =>
                     new MonoTorrentService(
                         networkOptions: serviceProvider

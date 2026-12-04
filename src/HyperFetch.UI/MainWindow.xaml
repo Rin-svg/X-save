@@ -628,14 +628,20 @@
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
                                         <TextBox Grid.Column="0" Style="{StaticResource SurfaceTextBox}"
                                                  Margin="0,0,8,0"
-                                                 ToolTip="URL HTTP ou HTTPS d’un flux RSS ou Atom"
+                                                 ToolTip="URL HTTP ou HTTPS d’un flux RSS, Atom ou d’une page HTML"
                                                  Text="{Binding Catalog.SourceUrl, UpdateSourceTrigger=PropertyChanged}" />
-                                        <Button Grid.Column="1" Style="{StaticResource PrimaryButton}"
+                                        <ComboBox Grid.Column="1" Width="140" Margin="0,0,8,0"
+                                                  VerticalContentAlignment="Center"
+                                                  ItemsSource="{Binding Catalog.Sources}"
+                                                  SelectedItem="{Binding Catalog.SelectedSource}"
+                                                  DisplayMemberPath="Name" />
+                                        <Button Grid.Column="2" Style="{StaticResource PrimaryButton}"
                                                 Command="{Binding Catalog.LoadSourceCommand}"
-                                                Content="Charger le flux" />
+                                                Content="Charger la source" />
                                     </Grid>
                                     <Grid Grid.Row="1" Margin="0,9,0,0">
                                         <Grid.ColumnDefinitions>
@@ -697,12 +703,16 @@
                                                    Foreground="{StaticResource TextSecondaryBrush}"
                                                    FontSize="10" Margin="0,4,0,0"
                                                    TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Catalog.SelectedLink.DisplayName}"
+                                                   Foreground="#C5C9D1"
+                                                   FontSize="9" Margin="0,4,0,0"
+                                                   TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
                                     <ComboBox Grid.Column="1" Width="220" Margin="10,0,8,0"
                                               VerticalContentAlignment="Center"
                                               ItemsSource="{Binding Catalog.SelectedEntry.Links}"
                                               SelectedItem="{Binding Catalog.SelectedLink}"
-                                              DisplayMemberPath="Uri" />
+                                              DisplayMemberPath="DisplayName" />
                                     <Button Grid.Column="2" Style="{StaticResource PrimaryButton}"
                                             Margin="0,0,8,0"
                                             Command="{Binding Catalog.UseSelectedLinkCommand}"
