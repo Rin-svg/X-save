@@ -10,7 +10,7 @@ public sealed record DownloadRequest(Uri Source, string DestinationDirectory, st
         if (!Source.IsAbsoluteUri ||
             (Source.Scheme != Uri.UriSchemeHttp && Source.Scheme != Uri.UriSchemeHttps))
         {
-            throw new ArgumentException("L’URL doit utiliser le schéma HTTP ou HTTPS.", nameof(Source));
+            throw new ArgumentException("La source doit être une URL HTTP ou HTTPS absolue.", nameof(Source));
         }
 
         if (FileName is not null && string.IsNullOrWhiteSpace(FileName))
