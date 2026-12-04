@@ -94,6 +94,8 @@ public partial class MainWindow : Window
             return;
         }
 
+        ((Storyboard)FindResource("SignalOrbitMotion")).Begin(this, true);
+
         await Task.Delay(TimeSpan.FromMilliseconds(1850));
         if (!IsLoaded)
         {

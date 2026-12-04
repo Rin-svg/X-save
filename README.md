@@ -4,7 +4,7 @@
 
 Application de bureau **Windows** en **C# / .NET 10** qui regroupe, dans une seule interface, un gestionnaire de téléchargements segmenté (type IDM), un client BitTorrent (type uTorrent), un module YouTube / playlists → MP3 et un catalogue de repacks, avec des fonctionnalités complémentaires (historique, limitation de débit, planification, notifications).
 
-> **Statut actuel : J1 et J2 terminés ; J3 en cours (environ 90 %) et J4 en cours (premier incrément).** Les critères du moteur HTTP, de la reprise et de la virtualisation du J1 sont vérifiés. Le client BitTorrent est validé par des tests locaux et un téléchargement légal de bout en bout. L'écran média J3 est intégré et son parcours vidéo a été validé avec un film libre et FFmpeg.
+> **Statut actuel : J1, J2 et J5 terminés ; J3 en cours (environ 90 %) et J4 en cours (premier incrément).** Les critères du moteur HTTP, de la reprise et de la virtualisation du J1 sont vérifiés. Le client BitTorrent est validé par des tests locaux et un téléchargement légal de bout en bout. L'écran média J3 est intégré et son parcours vidéo a été validé avec un film libre et FFmpeg.
 
 ## Sommaire
 
@@ -150,7 +150,7 @@ Par conséquent :
 | **J2** | Client BitTorrent (clone uTorrent) | L | ✅ Terminé |
 | **J3** | YouTube : vidéos et playlists → MP3 | L | 🟡 En cours — environ 90 % |
 | **J4** | Catalogue de repacks (sources externes) | M | 🟡 En cours — RSS/Atom |
-| **J5** | Fonctionnalités complémentaires + finalisation | L | ⬜ À faire |
+| **J5** | Fonctionnalités complémentaires + finalisation | L | ✅ Terminé |
 
 *Les jalons se suivent dans cet ordre : J2, J3 et J4 dépendent des contrats et du moteur posés au J1.*
 
@@ -244,9 +244,9 @@ Par conséquent :
 
 **Critères d'acceptation**
 
-- [ ] La limitation de débit s'applique de façon cohérente à HTTP, torrents et médias.
-- [ ] Un téléchargement planifié démarre et s'arrête à l'heure prévue, même application réduite.
-- [ ] L'historique survit à un redémarrage et à une fermeture brutale.
+- [x] La limitation de débit s'applique de façon cohérente à HTTP, torrents et médias.
+- [x] Un téléchargement planifié démarre et s'arrête à l'heure prévue, même application réduite.
+- [x] L'historique survit à un redémarrage et à une fermeture brutale.
 - [ ] Le script d'audit des motifs dangereux ne remonte aucune alerte non justifiée.
 
 ---

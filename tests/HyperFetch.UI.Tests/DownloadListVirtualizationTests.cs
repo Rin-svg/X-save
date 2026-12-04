@@ -36,9 +36,9 @@ public sealed class DownloadListVirtualizationTests
                 Assert.InRange(FindVisualChildren<DataGridRow>(grid).Count(), 1, 100);
 
                 var tabs = Assert.IsType<TabControl>(window.FindName("MainTabs"));
-                Assert.Contains(tabs.Items.Cast<TabItem>(), tab => Equals(tab.Header, "YouTube / Média"));
+                Assert.Contains(tabs.Items.Cast<TabItem>(), tab => Equals(tab.Header, "YouTube / Facebook / TikTok"));
 
-                tabs.SelectedIndex = 1;
+                tabs.SelectedIndex = 2;
                 window.UpdateLayout();
                 var renderedNames = FindVisualChildren<FrameworkElement>(window)
                     .Select(element => element.Name)

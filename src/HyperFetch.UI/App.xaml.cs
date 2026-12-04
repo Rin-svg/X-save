@@ -10,6 +10,7 @@ using HyperFetch.Core.Torrents;
 using HyperFetch.Core.Catalog;
 using HyperFetch.Catalog;
 using HyperFetch.Downloads;
+using HyperFetch.Infrastructure;
 using HyperFetch.Media;
 using HyperFetch.Torrents;
 using HyperFetch.UI.ViewModels;
@@ -52,6 +53,7 @@ public partial class App : Application
             {
                 services.AddSingleton(settings);
                 services.AddSingleton(settings.CreateDownloadOptions());
+                services.AddSingleton<IDownloadHistoryStore, SqliteDownloadHistoryStore>();
                 services.AddSingleton(new SocketsHttpHandler
                 {
                     ConnectTimeout = TimeSpan.FromSeconds(15),
@@ -95,6 +97,7 @@ public partial class App : Application
         await viewModel.RestoreResumableDownloadsAsync(
             settings.DownloadDirectory);
         await viewModel.RestoreTorrentsAsync();
+        await viewModel.RefreshHistoryAsync();
     }
 
     private void OnDispatcherUnhandledException(
