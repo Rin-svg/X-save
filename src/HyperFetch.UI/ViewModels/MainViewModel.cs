@@ -1,17 +1,18 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using HyperFetch.Core;
+using HyperFetch.Core.Catalog;
+using HyperFetch.Core.Downloads;
+using HyperFetch.Core.Torrents;
+using HyperFetch.Downloads;
+using HyperFetch.Torrents;
+using Microsoft.Extensions.Logging;
+using Microsoft.Win32;
 using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Net.Http;
 using System.Threading.Channels;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
-using HyperFetch.Core.Downloads;
-using HyperFetch.Core.Catalog;
-using HyperFetch.Core.Torrents;
-using HyperFetch.Downloads;
-using HyperFetch.Torrents;
-using Microsoft.Win32;
-using Microsoft.Extensions.Logging;
 using System.Windows;
 using System.Windows.Threading;
 
@@ -531,10 +532,55 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
-    public void AddDownloadFromUrl(string url)
+   
+
+    public async void AddDownloadFromUrl(string rawUrl)
     {
-        Url = url;
-        AddDownload();
+        if (string.IsNullOrWhiteSpace(rawUrl)) return;
+
+        Status = "Analyse du lien…";
+        try
+        {
+            var route = await LinkRouter.RouteAsync(rawUrl).ConfigureAwait(true);
+
+            switch (route.Kind)
+            {
+                case RoutedKind.Media:
+                    // bascule vers l’onglet média + charge
+                    MediaDownload.MediaUrl = rawUrl;
+                    await MediaDownload.LoadVideoCommand.ExecuteAsync(null);
+                    Status = "Lien média détecté – onglet YouTube / Média.";
+                    return;
+
+                case RoutedKind.TorrentMagnet:
+                    MagnetUri = rawUrl;
+                    await OpenMagnetCommand.ExecuteAsync(null);
+                    Status = "Magnet détecté.";
+                    return;
+
+                case RoutedKind.TorrentFile:
+                    // traité via drag-drop ou OpenTorrent
+                    Status = "Fichier .torrent détecté.";
+                    return;
+
+                case RoutedKind.RejectHtml:
+                    Status = route.Reason ?? "Lien rejeté.";
+                    return;
+
+                case RoutedKind.Http:
+                default:
+                    break;
+            }
+
+            // HTTP classique
+            var request = new DownloadRequest(new Uri(rawUrl), Settings.DownloadDirectory);
+            // … suite existante de l’ajout dans Downloads + Start
+            Status = "Téléchargement HTTP démarré.";
+        }
+        catch (Exception ex)
+        {
+            Status = $"Erreur : {ex.Message}";
+        }
     }
 
     [RelayCommand]

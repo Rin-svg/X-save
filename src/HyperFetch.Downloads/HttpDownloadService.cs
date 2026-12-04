@@ -499,19 +499,15 @@ public sealed class HttpDownloadService : IDownloadService
         }
     }
 
-    
+
+    // HyperFetch.Downloads/HttpDownloadService.cs — ProbeAsync remplacé
     private async Task<DownloadMetadata> ProbeAsync(Uri source, CancellationToken cancellationToken)
     {
         using var request = new HttpRequestMessage(HttpMethod.Head, source);
-        using var response = await _httpClient.SendAsync(
-            request,
-            HttpCompletionOption.ResponseHeadersRead,
-            cancellationToken).ConfigureAwait(false);
+        using var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
 
         if (response.StatusCode is HttpStatusCode.MethodNotAllowed or HttpStatusCode.NotImplemented)
-        {
             return DownloadMetadata.Empty;
-        }
 
         response.EnsureSuccessStatusCode();
 
@@ -520,7 +516,7 @@ public sealed class HttpDownloadService : IDownloadService
             mediaType.Contains("application/xhtml", StringComparison.OrdinalIgnoreCase))
         {
             throw new InvalidOperationException(
-                "Réponse HTML reçue – ce n’est pas un fichier direct. Utilisez l’onglet YouTube / Média ou un lien de fichier.");
+                "Réponse HTML reçue – ce n’est pas un fichier direct. Utilisez l’onglet YouTube / Média.");
         }
 
         var supportsRanges = response.Headers.AcceptRanges.Contains("bytes");
@@ -528,14 +524,8 @@ public sealed class HttpDownloadService : IDownloadService
         var fileName = response.Content.Headers.ContentDisposition?.FileNameStar
             ?? response.Content.Headers.ContentDisposition?.FileName;
 
-        return new DownloadMetadata(
-            supportsRanges,
-            contentLength,
-            fileName?.Trim('"'),
-            response.Headers.ETag,
-            response.Content.Headers.LastModified);
+        return new DownloadMetadata(supportsRanges, contentLength, fileName?.Trim('"'), response.Headers.ETag, response.Content.Headers.LastModified);
     }
-
     // Dans DownloadAsync, juste après request.Validate() et Directory.CreateDirectory :
     // (ajouter le contrôle routeur si appelé depuis UI, mais la protection HEAD suffit)
     private static string? GetValidator(DownloadMetadata metadata)
