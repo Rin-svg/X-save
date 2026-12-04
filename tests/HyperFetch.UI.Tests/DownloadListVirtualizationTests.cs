@@ -10,7 +10,7 @@ namespace HyperFetch.UI.Tests;
 public sealed class DownloadListVirtualizationTests
 {
     [Fact]
-    public void DownloadList_VirtualizesOneThousandItems()
+    public void MainWindow_RendersMediaTabAndVirtualizesDownloads()
     {
         Exception? failure = null;
         var thread = new Thread(() =>
@@ -33,9 +33,23 @@ public sealed class DownloadListVirtualizationTests
                 Assert.True(VirtualizingPanel.GetIsVirtualizing(grid));
                 Assert.Equal(VirtualizationMode.Recycling, VirtualizingPanel.GetVirtualizationMode(grid));
                 Assert.True(ScrollViewer.GetCanContentScroll(grid));
+                Assert.InRange(FindVisualChildren<DataGridRow>(grid).Count(), 1, 100);
 
-                var realizedRows = FindVisualChildren<DataGridRow>(grid).Count();
-                Assert.InRange(realizedRows, 1, 100);
+                var tabs = Assert.IsType<TabControl>(window.FindName("MainTabs"));
+                Assert.Contains(tabs.Items.Cast<TabItem>(), tab => Equals(tab.Header, "YouTube / Média"));
+
+                tabs.SelectedIndex = 1;
+                window.UpdateLayout();
+                var renderedNames = FindVisualChildren<FrameworkElement>(window)
+                    .Select(element => element.Name)
+                    .ToHashSet(StringComparer.Ordinal);
+                Assert.Contains("MediaUrlInput", renderedNames);
+                Assert.Contains("LoadMediaButton", renderedNames);
+                Assert.Contains("MediaPreviewImage", renderedNames);
+                Assert.Contains("MediaDestinationInput", renderedNames);
+                Assert.Contains("AudioChoicesPanel", renderedNames);
+                Assert.Contains("VideoChoicesPanel", renderedNames);
+                Assert.Contains("MediaDownloadButton", renderedNames);
 
                 window.Close();
                 app.Shutdown();
@@ -48,7 +62,7 @@ public sealed class DownloadListVirtualizationTests
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
 
-        Assert.True(thread.Join(TimeSpan.FromSeconds(20)), "The WPF virtualization test timed out.");
+        Assert.True(thread.Join(TimeSpan.FromSeconds(20)), "The WPF media screen test timed out.");
         if (failure is not null)
         {
             throw new Xunit.Sdk.XunitException(failure.ToString());

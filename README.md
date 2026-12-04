@@ -4,7 +4,7 @@
 
 Application de bureau **Windows** en **C# / .NET 10** qui regroupe, dans une seule interface, un gestionnaire de téléchargements segmenté (type IDM), un client BitTorrent (type uTorrent), un module YouTube / playlists → MP3 et un catalogue de repacks, avec des fonctionnalités complémentaires (historique, limitation de débit, planification, notifications).
 
-> **Statut actuel : J1 et J2 terminés ; J3 en cours (environ 75 %), J4 en cours (environ 50 %) et J5 commencé.** Les critères du moteur HTTP, de la reprise et de la virtualisation du J1 sont vérifiés. Le client BitTorrent est validé par des tests locaux et un téléchargement légal de bout en bout ; les validations manuelles et l'interface dédiée J3 restent à réaliser.
+> **Statut actuel : J1 et J2 terminés ; J3 en cours (environ 90 %), J4 en cours (environ 50 %) et J5 commencé.** Les critères du moteur HTTP, de la reprise et de la virtualisation du J1 sont vérifiés. Le client BitTorrent est validé par des tests locaux et un téléchargement légal de bout en bout. L'écran média J3 est intégré et son parcours vidéo a été validé avec un film libre et FFmpeg ; les parcours REST et HTML du catalogue sont implémentés.
 
 ## Sommaire
 
@@ -148,9 +148,9 @@ Par conséquent :
 |---|---|---|---|
 | **J1** | Socle + gestionnaire de téléchargements (clone IDM) + benchmark | XL | ✅ Terminé |
 | **J2** | Client BitTorrent (clone uTorrent) | L | ✅ Terminé |
-| **J3** | YouTube : vidéos et playlists → MP3 | L | 🟡 En cours — environ 75 % |
+| **J3** | YouTube : vidéos et playlists → MP3 | L | 🟡 En cours — environ 90 % |
 | **J4** | Catalogue de repacks (sources externes) | M | 🟡 En cours — environ 50 % |
-| **J5** | Fonctionnalités complémentaires + finalisation | L | 🟡 En cours — historique HTTP |
+| **J5** | Fonctionnalités complémentaires + finalisation | L | ⬜ À faire |
 
 *Les jalons se suivent dans cet ordre : J2, J3 et J4 dépendent des contrats et du moteur posés au J1.*
 
@@ -210,12 +210,12 @@ Par conséquent :
 
 **Critères d'acceptation**
 
-- [ ] Une vidéo sous licence libre (par ex. un film Blender) est téléchargée dans la qualité choisie, lisible.
+- [x] Une vidéo sous licence libre (Big Buck Bunny, Blender Foundation) est téléchargée dans la qualité choisie, fusionnée et décodée par FFmpeg.
 - [ ] Une playlist de 10 titres produit 10 fichiers MP3 valides.
 - [ ] Annulation : les fichiers temporaires sont supprimés.
 - [ ] Les erreurs d'extraction produisent un message exploitable (et un journal complet), jamais un plantage.
 
-**Avancement J3 (environ 75 %) :** extraction des métadonnées et des flux YouTube, validation des URL, sélection des pistes, téléchargement via le moteur HTTP J1, conversion des playlists en MP3 avec métadonnées, téléchargement vidéo et fusion audio/vidéo par FFmpeg. Les détails et appels FFmpeg utilisent des arguments séparés ; les fichiers temporaires sont nettoyés en cas d'échec ou d'annulation. Restent l'interface dédiée et les validations manuelles avec un film libre et une playlist de test, FFmpeg installé.
+**Avancement J3 (environ 90 %) :** extraction des métadonnées et des flux YouTube, validation des URL, sélection des pistes, téléchargement via le moteur HTTP J1, conversion des playlists en MP3 avec métadonnées, téléchargement vidéo et fusion audio/vidéo par FFmpeg. L'écran « YouTube / Média » permet de coller un lien, voir la miniature et la durée, choisir le dossier, le format/débit audio et la résolution vidéo, puis télécharger les sélections. Big Buck Bunny (Blender Foundation) a été récupéré via YouTube en MP4 144p, fusionné avec FFmpeg et décodé sans erreur ; une conversion MP3 réelle a également réussi. Restent la validation manuelle d'une playlist et les vérifications de bout en bout des cas d'échec/annulation.
 
 ### Jalon 4 — Catalogue de repacks (sources externes)
 
