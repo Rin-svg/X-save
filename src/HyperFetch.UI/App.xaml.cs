@@ -4,6 +4,7 @@ using System.Net;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Threading;
+using HyperFetch.Core;
 using HyperFetch.Core.Downloads;
 using HyperFetch.Core.AI;
 using HyperFetch.Core.Media;
@@ -32,6 +33,33 @@ public partial class App : Application
         DispatcherUnhandledException += OnDispatcherUnhandledException;
         AppDomain.CurrentDomain.UnhandledException += OnUnhandledException;
         TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
+
+        string? browserTargetUrl = null;
+        var handoffArgument = e.Args.FirstOrDefault(argument =>
+            argument.StartsWith("xsave:", StringComparison.OrdinalIgnoreCase));
+        if (handoffArgument is not null &&
+            !BrowserHandoffUri.TryParse(handoffArgument, out browserTargetUrl))
+        {
+            MessageBox.Show(
+                "Le lien reçu depuis l’extension X-Save est invalide ou non sécurisé.",
+                "X-Save — lien invalide",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            Shutdown(-1);
+            return;
+        }
+
+        if (browserTargetUrl is not null &&
+            MessageBox.Show(
+                $"L’extension X-Save demande d’ouvrir ce lien :\n\n{browserTargetUrl}\n\nContinuer ?",
+                "X-Save — confirmer le lien",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question,
+                MessageBoxResult.No) != MessageBoxResult.Yes)
+        {
+            Shutdown();
+            return;
+        }
 
         UserSettings settings;
         try
@@ -124,6 +152,10 @@ public partial class App : Application
             settings.DownloadDirectory);
         await viewModel.RestoreTorrentsAsync();
         await viewModel.LoadHistoryAsync();
+        if (browserTargetUrl is not null)
+        {
+            await viewModel.AddDownloadFromUrlAsync(browserTargetUrl);
+        }
     }
 
     private void OnDispatcherUnhandledException(

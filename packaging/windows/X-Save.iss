@@ -38,10 +38,16 @@ Name: "desktopicon"; Description: "Créer un raccourci sur le Bureau"; GroupDesc
 
 [Files]
 Source: "{#PublishDir}\*"; DestDir: "{app}"; Excludes: "*.pdb"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#RepoRoot}\browser-extension\*"; DestDir: "{app}\browser-extension"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{userprograms}\X-Save"; Filename: "{app}\HyperFetch.UI.exe"; WorkingDir: "{app}"
 Name: "{userdesktop}\X-Save"; Filename: "{app}\HyperFetch.UI.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+
+[Registry]
+Root: HKCU; Subkey: "Software\Classes\xsave"; ValueType: string; ValueName: ""; ValueData: "URL:X-Save browser handoff"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\xsave"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\xsave\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\HyperFetch.UI.exe"" ""%1"""
 
 [Run]
 Filename: "{app}\HyperFetch.UI.exe"; Description: "Lancer X-Save"; WorkingDir: "{app}"; Flags: postinstall nowait skipifsilent

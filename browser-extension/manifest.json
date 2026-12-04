@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "X-Save",
+  "description": "Envoie la page vidéo actuelle vers X-Save.",
+  "version": "1.0.0",
+  "permissions": [
+    "activeTab"
+  ],
+  "action": {
+    "default_title": "Envoyer la page vers X-Save",
+    "default_popup": "popup.html"
+  }
+}
