@@ -4,7 +4,7 @@
 
 Application de bureau **Windows** en **C# / .NET 10** qui regroupe, dans une seule interface, un gestionnaire de téléchargements segmenté (type IDM), un client BitTorrent (type uTorrent), un module YouTube / playlists → MP3 et un catalogue de repacks, avec des fonctionnalités complémentaires (historique, limitation de débit, planification, notifications).
 
-> **Statut actuel : J1 et J2 terminés ; J3 en cours (environ 90 %), J4 en cours (environ 50 %) et J5 commencé.** Les critères du moteur HTTP, de la reprise et de la virtualisation du J1 sont vérifiés. Le client BitTorrent est validé par des tests locaux et un téléchargement légal de bout en bout. L'écran média J3 est intégré et son parcours vidéo a été validé avec un film libre et FFmpeg ; les parcours REST et HTML du catalogue sont implémentés.
+> **Statut actuel : J1 et J2 terminés ; J3 en cours (environ 90 %), J4 terminé (100 %) et J5 commencé.** Les critères du moteur HTTP, de la reprise et de la virtualisation du J1 sont vérifiés. Le client BitTorrent est validé par des tests locaux et un téléchargement légal de bout en bout. L'écran média J3 est intégré et son parcours vidéo a été validé avec un film libre et FFmpeg ; les sources génériques RSS/Atom et HTML de J4 sont intégrées et testées de bout en bout sur HTTP local.
 
 ## Sommaire
 
@@ -51,7 +51,7 @@ Principe de livraison : **chaque jalon est livré en entier, utilisable et testa
 | BitTorrent | **MonoTorrent** | Bibliothèque BitTorrent .NET établie (`.torrent`, magnet, DHT, PEX). |
 | Extraction YouTube | **YoutubeExplode** | Évite de réécrire l'extraction ; un repli sur `yt-dlp` (processus externe) est étudié au J3. |
 | Conversion MP3 / fusion audio+vidéo | **FFmpeg** (outil externe, lancé comme processus) | Standard de fait ; non lié au binaire, ce qui simplifie sa licence. |
-| HTML / flux | `AngleSharp`, `System.ServiceModel.Syndication` | Lecture de pages HTML et de flux RSS/Atom. |
+| HTML / flux | Extraction HTML et `System.Xml` (BCL) | Lecture générique des liens HTML et des flux RSS/Atom sans dépendance de parsing supplémentaire. |
 | Historique | `Microsoft.Data.Sqlite` | Base locale sans serveur, requêtes paramétrées uniquement. |
 | Tests | `xUnit`, `FlaUI` (UI) | Voir [CONTRIBUTING.md](CONTRIBUTING.md). |
 
@@ -149,7 +149,7 @@ Par conséquent :
 | **J1** | Socle + gestionnaire de téléchargements (clone IDM) + benchmark | XL | ✅ Terminé |
 | **J2** | Client BitTorrent (clone uTorrent) | L | ✅ Terminé |
 | **J3** | YouTube : vidéos et playlists → MP3 | L | 🟡 En cours — environ 90 % |
-| **J4** | Catalogue de repacks (sources externes) | M | 🟡 En cours — environ 50 % |
+| **J4** | Catalogue générique (sources externes RSS/Atom et HTML) | M | ✅ Terminé — 100 % |
 | **J5** | Fonctionnalités complémentaires + finalisation | L | ⬜ À faire |
 
 *Les jalons se suivent dans cet ordre : J2, J3 et J4 dépendent des contrats et du moteur posés au J1.*
@@ -230,11 +230,11 @@ Par conséquent :
 
 **Critères d'acceptation**
 
-- [ ] Un flux RSS de test (local) est lu et affiché ; un flux malformé ou énorme est refusé proprement.
-- [ ] Un lien magnet et un lien HTTP d'une entrée partent vers le bon module.
-- [ ] Si le site change sa structure, l'application affiche « source illisible » et journalise la cause (voir §9).
+- [x] Un flux RSS de test servi en HTTP local est lu et affiché ; un flux malformé ou trop volumineux est refusé proprement.
+- [x] Un lien magnet et un lien HTTP d'une entrée sont envoyés respectivement au client BitTorrent et à la file de téléchargements HTTP.
+- [x] Si une page HTML ne correspond plus à la structure générique attendue, l'application affiche « source illisible » et journalise la cause (voir §9).
 
-**Avancement J4 (environ 50 %) :** l’écran Catalogue permet de choisir une source RSS/Atom ou une page HTML, avec recherche, pagination et détails des liens et tailles. Les deux parseurs bornent les réponses à 2 Mio et 500 entrées, appliquent un délai maximal, interdisent les schémas dangereux et nettoient le texte affiché ; les liens magnet, `.torrent` et HTTP sont orientés vers leurs modules. Des tests couvrent les deux formats, la pagination, les liens malveillants, les documents malformés et les limites de taille. Restent les validations bout en bout avec des sources réellement servies en local et des pages de catalogue représentatives, ainsi que l’amélioration des extracteurs propres aux différents sites.
+**Avancement J4 (100 %, terminé) :** l’écran Catalogue permet de choisir une source RSS/Atom ou une page HTML, avec recherche, pagination et détails des liens et tailles. Les deux parseurs bornent les réponses à 2 Mio et 500 entrées, appliquent un délai maximal, interdisent les schémas dangereux et nettoient le texte affiché ; les liens magnet, `.torrent` et HTTP sont envoyés aux modules correspondants. Les tests de bout en bout servent des flux RSS et des pages HTML représentatives sur HTTP local, vérifient l’affichage et le routage, puis couvrent les flux malformés/surdimensionnés et les changements de structure avec message utilisateur et journalisation. J4 fournit des lecteurs génériques : il ne garantit pas de connecteurs dédiés à la structure particulière de chaque site tiers.
 
 ### Jalon 5 — Fonctionnalités complémentaires + finalisation
 
@@ -345,7 +345,7 @@ dotnet publish src/HyperFetch.UI -c Release -r win-x64 --self-contained false
 - N'utilisez HyperFetch que pour télécharger **du contenu dont vous avez le droit**. Les conditions d'utilisation de YouTube interdisent en général le téléchargement en dehors des fonctions officielles ; les repacks de jeux sont souvent des copies modifiées de logiciels commerciaux. **Chaque utilisateur est responsable de l'usage qu'il fait de l'outil.**
 - Le dépôt **ne contient et ne distribue aucun contenu protégé**. Les tests et benchmarks utilisent uniquement des contenus libres (distributions Linux, films Blender, fichiers générés localement).
 - Aucun parseur dédié à un site tiers n'est garanti : le module de catalogue est conçu comme un lecteur générique de flux et de pages.
-- **Licences des dépendances** (à vérifier à l'épinglage de chaque version) : MonoTorrent (MIT), YoutubeExplode (LGPL-3.0), CommunityToolkit.Mvvm (MIT), Serilog (Apache-2.0), AngleSharp (MIT), xUnit (Apache-2.0). **FFmpeg** (LGPL ou GPL selon la construction) est utilisé comme **programme externe** et n'est pas intégré au dépôt.
+- **Licences des dépendances** (à vérifier à l'épinglage de chaque version) : MonoTorrent (MIT), YoutubeExplode (LGPL-3.0), CommunityToolkit.Mvvm (MIT), Serilog (Apache-2.0), xUnit (Apache-2.0). **FFmpeg** (LGPL ou GPL selon la construction) est utilisé comme **programme externe** et n'est pas intégré au dépôt.
 - La licence du projet lui-même sera choisie par l'équipe avant la première publication (ajouter un fichier `LICENSE`).
 
 ---
