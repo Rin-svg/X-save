@@ -15,4 +15,4 @@ obj/
 *.part
 *.log
 settings.local.json
-downloads/
+/downloads/

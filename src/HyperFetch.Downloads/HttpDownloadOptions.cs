@@ -2,6 +2,8 @@ namespace HyperFetch.Downloads;
 
 public sealed class HttpDownloadOptions
 {
+    public int MaxConcurrentDownloads { get; init; } = 2;
+
     public int MaxConnections { get; init; } = 8;
 
     public int SegmentSizeBytes { get; init; } = 1024 * 1024;
@@ -12,6 +14,11 @@ public sealed class HttpDownloadOptions
 
     internal void Validate()
     {
+        if (MaxConcurrentDownloads < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(MaxConcurrentDownloads));
+        }
+
         if (MaxConnections < 1)
         {
             throw new ArgumentOutOfRangeException(nameof(MaxConnections));
