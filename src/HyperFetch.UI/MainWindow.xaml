@@ -785,6 +785,71 @@
                         </Grid>
                     </TabItem>
 
+                    <TabItem Header="Historique">
+                        <Grid Margin="0,14,0,0">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Border Grid.Row="0" Background="#10141B"
+                                    BorderBrush="#282E39" BorderThickness="1"
+                                    CornerRadius="13" Padding="12" Margin="0,0,0,12">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Grid.Column="0" Style="{StaticResource SurfaceTextBox}"
+                                             Margin="0,0,8,0"
+                                             ToolTip="Rechercher par URL ou chemin du fichier"
+                                             Text="{Binding HistorySearchText, UpdateSourceTrigger=PropertyChanged}" />
+                                    <Button Grid.Column="1" Style="{StaticResource PrimaryButton}"
+                                            Command="{Binding LoadHistoryCommand}"
+                                            Content="Rechercher" />
+                                </Grid>
+                            </Border>
+                            <DataGrid Grid.Row="1" ItemsSource="{Binding DownloadHistory}"
+                                      SelectedItem="{Binding SelectedHistoryEntry}"
+                                      AutoGenerateColumns="False"
+                                      IsReadOnly="True" CanUserAddRows="False"
+                                      SelectionMode="Single"
+                                      EnableRowVirtualization="True"
+                                      VirtualizingPanel.IsVirtualizing="True"
+                                      VirtualizingPanel.VirtualizationMode="Recycling">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="FICHIER"
+                                                        Binding="{Binding FilePath}"
+                                                        Width="2*" />
+                                    <DataGridTextColumn Header="SOURCE"
+                                                        Binding="{Binding Source}"
+                                                        Width="2*" />
+                                    <DataGridTextColumn Header="TAILLE"
+                                                        Binding="{Binding BytesDownloaded, StringFormat={}{0:N0} o}"
+                                                        Width="0.8*" />
+                                    <DataGridTextColumn Header="TERMINÉ LE"
+                                                        Binding="{Binding CompletedAt, StringFormat={}{0:yyyy-MM-dd HH:mm}}"
+                                                        Width="1.1*" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                            <Border Grid.Row="2" Style="{StaticResource CardSurface}"
+                                    Padding="12,10" Margin="0,12,0,0">
+                                <DockPanel>
+                                    <TextBlock Text="{Binding SelectedHistoryEntry.FilePath, TargetNullValue=Aucun téléchargement sélectionné}"
+                                               VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource ActionButton}"
+                                            Margin="8,0,0,0"
+                                            Command="{Binding RepeatSelectedHistoryDownloadCommand}"
+                                            Content="Télécharger à nouveau" />
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}"
+                                            Command="{Binding OpenSelectedHistoryLocationCommand}"
+                                            Content="Ouvrir le dossier" />
+                                </DockPanel>
+                            </Border>
+                        </Grid>
+                    </TabItem>
+
                     <TabItem Header="Catalogue">
                         <Grid Margin="0,14,0,0">
                             <Grid.RowDefinitions>
@@ -805,14 +870,20 @@
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
                                         <TextBox Grid.Column="0" Style="{StaticResource SurfaceTextBox}"
                                                  Margin="0,0,8,0"
-                                                 ToolTip="URL HTTP ou HTTPS d’un flux RSS ou Atom"
+                                                 ToolTip="URL HTTP ou HTTPS d’un flux RSS, Atom ou d’une page HTML"
                                                  Text="{Binding Catalog.SourceUrl, UpdateSourceTrigger=PropertyChanged}" />
-                                        <Button Grid.Column="1" Style="{StaticResource PrimaryButton}"
+                                        <ComboBox Grid.Column="1" Width="140" Margin="0,0,8,0"
+                                                  VerticalContentAlignment="Center"
+                                                  ItemsSource="{Binding Catalog.Sources}"
+                                                  SelectedItem="{Binding Catalog.SelectedSource}"
+                                                  DisplayMemberPath="Name" />
+                                        <Button Grid.Column="2" Style="{StaticResource PrimaryButton}"
                                                 Command="{Binding Catalog.LoadSourceCommand}"
-                                                Content="Charger le flux" />
+                                                Content="Charger la source" />
                                     </Grid>
                                     <Grid Grid.Row="1" Margin="0,9,0,0">
                                         <Grid.ColumnDefinitions>
@@ -874,12 +945,16 @@
                                                    Foreground="{StaticResource TextSecondaryBrush}"
                                                    FontSize="10" Margin="0,4,0,0"
                                                    TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Catalog.SelectedLink.DisplayName}"
+                                                   Foreground="#C5C9D1"
+                                                   FontSize="9" Margin="0,4,0,0"
+                                                   TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
                                     <ComboBox Grid.Column="1" Width="220" Margin="10,0,8,0"
                                               VerticalContentAlignment="Center"
                                               ItemsSource="{Binding Catalog.SelectedEntry.Links}"
                                               SelectedItem="{Binding Catalog.SelectedLink}"
-                                              DisplayMemberPath="Uri" />
+                                              DisplayMemberPath="DisplayName" />
                                     <Button Grid.Column="2" Style="{StaticResource PrimaryButton}"
                                             Margin="0,0,8,0"
                                             Command="{Binding Catalog.UseSelectedLinkCommand}"

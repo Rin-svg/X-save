@@ -9,22 +9,29 @@ namespace HyperFetch.UI.ViewModels;
 public partial class CatalogViewModel : ObservableObject
 {
     private const int PageSize = 20;
-    private readonly ICatalogSource _catalogSource;
     private readonly ILogger<CatalogViewModel> _logger;
     private readonly Func<CatalogLink, CancellationToken, Task> _useLink;
     private IReadOnlyList<CatalogEntry> _allEntries = [];
 
     public CatalogViewModel(
-        ICatalogSource catalogSource,
+        IEnumerable<ICatalogSource> catalogSources,
         ILogger<CatalogViewModel> logger,
         Func<CatalogLink, CancellationToken, Task> useLink)
     {
-        _catalogSource = catalogSource ?? throw new ArgumentNullException(nameof(catalogSource));
+        Sources = catalogSources?.ToArray() ?? throw new ArgumentNullException(nameof(catalogSources));
+        if (Sources.Count == 0)
+        {
+            throw new ArgumentException("Au moins une source de catalogue est requise.", nameof(catalogSources));
+        }
+
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _useLink = useLink ?? throw new ArgumentNullException(nameof(useLink));
+        SelectedSource = Sources[0];
     }
 
     public ObservableCollection<CatalogEntry> Entries { get; } = [];
+
+    public IReadOnlyList<ICatalogSource> Sources { get; }
 
     public int PageCount => Math.Max(1, (int)Math.Ceiling((double)FilteredEntries.Count / PageSize));
 
@@ -39,10 +46,13 @@ public partial class CatalogViewModel : ObservableObject
     private string searchText = string.Empty;
 
     [ObservableProperty]
-    private string status = "Saisissez l’URL d’un flux RSS ou Atom.";
+    private string status = "Saisissez l’URL d’un flux RSS, Atom ou d’une page HTML.";
 
     [ObservableProperty]
     private int currentPage = 1;
+
+    [ObservableProperty]
+    private ICatalogSource selectedSource = null!;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(UseSelectedLinkCommand))]
@@ -90,7 +100,7 @@ public partial class CatalogViewModel : ObservableObject
         Status = "Lecture du catalogue…";
         try
         {
-            _allEntries = await _catalogSource.ReadAsync(sourceUri, cancellationToken).ConfigureAwait(true);
+            _allEntries = await SelectedSource.ReadAsync(sourceUri, cancellationToken).ConfigureAwait(true);
             CurrentPage = 1;
             SelectedEntry = null;
             RefreshPage();

@@ -14,6 +14,7 @@
     <Project Path="tests/HyperFetch.Core.Tests/HyperFetch.Core.Tests.csproj" />
     <Project Path="tests/HyperFetch.Catalog.Tests/HyperFetch.Catalog.Tests.csproj" />
     <Project Path="tests/HyperFetch.Downloads.Tests/HyperFetch.Downloads.Tests.csproj" />
+    <Project Path="tests/HyperFetch.Infrastructure.Tests/HyperFetch.Infrastructure.Tests.csproj" />
     <Project Path="tests/HyperFetch.Media.Tests/HyperFetch.Media.Tests.csproj" />
     <Project Path="tests/HyperFetch.Torrents.Tests/HyperFetch.Torrents.Tests.csproj" />
     <Project Path="tests/HyperFetch.UI.Tests/HyperFetch.UI.Tests.csproj" />
