@@ -5,10 +5,12 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Threading;
 using HyperFetch.Core.Downloads;
+using HyperFetch.Core.Media;
 using HyperFetch.Core.Torrents;
 using HyperFetch.Core.Catalog;
 using HyperFetch.Catalog;
 using HyperFetch.Downloads;
+using HyperFetch.Media;
 using HyperFetch.Torrents;
 using HyperFetch.UI.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
@@ -70,6 +72,13 @@ public partial class App : Application
                         networkOptions: serviceProvider
                             .GetRequiredService<UserSettings>()
                             .CreateTorrentNetworkOptions()));
+                services.AddSingleton<IMediaCatalog, YoutubeMediaCatalog>();
+                services.AddSingleton<IYoutubeVideoStreamProvider, YoutubeExplodeVideoStreamProvider>();
+                services.AddSingleton<IYoutubeSelectedAudioStreamProvider, YoutubeExplodeAudioStreamProvider>();
+                services.AddSingleton<IYoutubeAudioStreamProvider>(provider =>
+                    provider.GetRequiredService<IYoutubeSelectedAudioStreamProvider>());
+                services.AddSingleton<IFfmpegProcessRunner, ProcessFfmpegRunner>();
+                services.AddTransient<MediaDownloadViewModel>();
                 services.AddTransient<MainViewModel>();
             })
             .Build();

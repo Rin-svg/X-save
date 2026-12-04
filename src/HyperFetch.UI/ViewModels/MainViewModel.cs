@@ -21,6 +21,7 @@ public partial class MainViewModel : ObservableObject
 {
     private readonly IDownloadService _downloadService;
     private readonly ITorrentService _torrentService;
+    private readonly MediaDownloadViewModel _mediaDownload;
     private readonly HttpClient _httpClient;
     private readonly ILogger<MainViewModel> _logger;
     private readonly Dispatcher _dispatcher;
@@ -33,6 +34,7 @@ public partial class MainViewModel : ObservableObject
     public MainViewModel(
         IDownloadService downloadService,
         ITorrentService torrentService,
+        MediaDownloadViewModel mediaDownload,
         ICatalogSource catalogSource,
         HttpClient httpClient,
         HttpDownloadOptions options,
@@ -42,6 +44,7 @@ public partial class MainViewModel : ObservableObject
     {
         _downloadService = downloadService;
         _torrentService = torrentService;
+        _mediaDownload = mediaDownload;
         _httpClient = httpClient;
         _logger = logger;
         Settings = settings;
@@ -61,6 +64,7 @@ public partial class MainViewModel : ObservableObject
     public ObservableCollection<DownloadEntryViewModel> Downloads { get; } = [];
     public ObservableCollection<TorrentSnapshot> Torrents { get; } = [];
     public ObservableCollection<TorrentFileSelectionViewModel> TorrentFiles { get; } = [];
+    public MediaDownloadViewModel MediaDownload => _mediaDownload;
 
     public CatalogViewModel Catalog { get; }
 
