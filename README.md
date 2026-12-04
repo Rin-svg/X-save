@@ -4,7 +4,7 @@
 
 Application de bureau **Windows** en **C# / .NET 10** qui regroupe, dans une seule interface, un gestionnaire de téléchargements segmenté (type IDM), un client BitTorrent (type uTorrent), un module YouTube / playlists → MP3 et un catalogue de repacks, avec des fonctionnalités complémentaires (historique, limitation de débit, planification, notifications).
 
-> **Statut actuel : J1, J2 et J5 terminés ; J3 en cours (environ 90 %) et J4 en cours (premier incrément).** Les critères du moteur HTTP, de la reprise et de la virtualisation du J1 sont vérifiés. Le client BitTorrent est validé par des tests locaux et un téléchargement légal de bout en bout. L'écran média J3 est intégré et son parcours vidéo a été validé avec un film libre et FFmpeg.
+> **Statut actuel : J1 et J2 terminés ; J3 en cours (environ 90 %), J4 en cours (environ 50 %) et J5 commencé.** Les critères du moteur HTTP, de la reprise et de la virtualisation du J1 sont vérifiés. Le client BitTorrent est validé par des tests locaux et un téléchargement légal de bout en bout. L'écran média J3 est intégré et son parcours vidéo a été validé avec un film libre et FFmpeg ; les parcours REST et HTML du catalogue sont implémentés.
 
 ## Sommaire
 
@@ -149,8 +149,8 @@ Par conséquent :
 | **J1** | Socle + gestionnaire de téléchargements (clone IDM) + benchmark | XL | ✅ Terminé |
 | **J2** | Client BitTorrent (clone uTorrent) | L | ✅ Terminé |
 | **J3** | YouTube : vidéos et playlists → MP3 | L | 🟡 En cours — environ 90 % |
-| **J4** | Catalogue de repacks (sources externes) | M | 🟡 En cours — RSS/Atom |
-| **J5** | Fonctionnalités complémentaires + finalisation | L | ✅ Terminé |
+| **J4** | Catalogue de repacks (sources externes) | M | 🟡 En cours — environ 50 % |
+| **J5** | Fonctionnalités complémentaires + finalisation | L | ⬜ À faire |
 
 *Les jalons se suivent dans cet ordre : J2, J3 et J4 dépendent des contrats et du moteur posés au J1.*
 
@@ -234,7 +234,7 @@ Par conséquent :
 - [ ] Un lien magnet et un lien HTTP d'une entrée partent vers le bon module.
 - [ ] Si le site change sa structure, l'application affiche « source illisible » et journalise la cause (voir §9).
 
-**Avancement J4 (premier incrément) :** un écran Catalogue lit des flux RSS/Atom configurés par URL, avec recherche et pagination, puis route les liens magnet vers BitTorrent, les fichiers `.torrent` vers leur module et les liens de téléchargement HTTP vers la file J1. Le parseur borne les réponses à 2 Mio et 500 entrées, applique un délai maximal, interdit les DTD et nettoie le texte affiché ; des tests couvrent RSS, Atom, liens dangereux, XML malformé et réponses trop volumineuses. Le parseur générique de pages HTML et les validations de parcours complet restent à réaliser.
+**Avancement J4 (environ 50 %) :** l’écran Catalogue permet de choisir une source RSS/Atom ou une page HTML, avec recherche, pagination et détails des liens et tailles. Les deux parseurs bornent les réponses à 2 Mio et 500 entrées, appliquent un délai maximal, interdisent les schémas dangereux et nettoient le texte affiché ; les liens magnet, `.torrent` et HTTP sont orientés vers leurs modules. Des tests couvrent les deux formats, la pagination, les liens malveillants, les documents malformés et les limites de taille. Restent les validations bout en bout avec des sources réellement servies en local et des pages de catalogue représentatives, ainsi que l’amélioration des extracteurs propres aux différents sites.
 
 ### Jalon 5 — Fonctionnalités complémentaires + finalisation
 
@@ -244,10 +244,12 @@ Par conséquent :
 
 **Critères d'acceptation**
 
-- [x] La limitation de débit s'applique de façon cohérente à HTTP, torrents et médias.
-- [x] Un téléchargement planifié démarre et s'arrête à l'heure prévue, même application réduite.
-- [x] L'historique survit à un redémarrage et à une fermeture brutale.
+- [ ] La limitation de débit s'applique de façon cohérente à HTTP, torrents et médias.
+- [ ] Un téléchargement planifié démarre et s'arrête à l'heure prévue, même application réduite.
+- [ ] L'historique survit à un redémarrage et à une fermeture brutale.
 - [ ] Le script d'audit des motifs dangereux ne remonte aucune alerte non justifiée.
+
+**Avancement J5 (premier incrément) :** les téléchargements HTTP terminés sont enregistrés dans une base SQLite persistante ; l’écran Historique permet de rechercher par URL ou chemin, relancer un téléchargement et ouvrir son dossier. Des tests vérifient la recherche, l’ordre chronologique, le rejet des entrées invalides et la lecture après réouverture de la base. La limitation de débit partagée, la planification, l’historique des torrents et médias, les notifications, l’audit et la publication restent à réaliser.
 
 ---
 

@@ -53,7 +53,11 @@ public partial class App : Application
             {
                 services.AddSingleton(settings);
                 services.AddSingleton(settings.CreateDownloadOptions());
-                services.AddSingleton<IDownloadHistoryStore, SqliteDownloadHistoryStore>();
+                services.AddSingleton<IDownloadHistoryStore>(_ => new SqliteDownloadHistoryStore(
+                    Path.Combine(
+                        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                        "HyperFetch",
+                        "history.sqlite")));
                 services.AddSingleton(new SocketsHttpHandler
                 {
                     ConnectTimeout = TimeSpan.FromSeconds(15),
@@ -69,6 +73,7 @@ public partial class App : Application
                 });
                 services.AddSingleton<IDownloadService, HttpDownloadService>();
                 services.AddSingleton<ICatalogSource, RssAtomCatalogSource>();
+                services.AddSingleton<ICatalogSource, HtmlCatalogSource>();
                 services.AddSingleton<ITorrentService>(serviceProvider =>
                     new MonoTorrentService(
                         networkOptions: serviceProvider
@@ -97,7 +102,7 @@ public partial class App : Application
         await viewModel.RestoreResumableDownloadsAsync(
             settings.DownloadDirectory);
         await viewModel.RestoreTorrentsAsync();
-        await viewModel.RefreshHistoryAsync();
+        await viewModel.LoadHistoryAsync();
     }
 
     private void OnDispatcherUnhandledException(
