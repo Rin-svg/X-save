@@ -4,7 +4,7 @@
 
 Application de bureau **Windows** en **C# / .NET 10** qui regroupe, dans une seule interface, un gestionnaire de téléchargements segmenté (type IDM), un client BitTorrent (type uTorrent), un module YouTube / playlists → MP3 et un catalogue de repacks, avec des fonctionnalités complémentaires (historique, limitation de débit, planification, notifications).
 
-> **Statut actuel : jalon 1 en cours.** Le socle de la solution, un moteur HTTP segmenté avec repli mono-connexion, la reprise des plages terminées, une file d'attente, une interface WPF minimale et un benchmark local avec vérification SHA-256 sont en place. La reprise après fermeture brutale, les tests d'interface et les autres critères restants sont encore à valider.
+> **Statut actuel : J1 et J2 en cours ; J3 en cours (environ 75 %).** Le socle HTTP, le client BitTorrent et le module média YouTube (extraction, playlists MP3, téléchargement et fusion des flux vidéo) sont implémentés. Les validations de bout en bout avec du contenu libre et l'interface dédiée J3 restent à réaliser.
 
 ## Sommaire
 
@@ -148,7 +148,7 @@ Par conséquent :
 |---|---|---|---|
 | **J1** | Socle + gestionnaire de téléchargements (clone IDM) + benchmark | XL | 🟡 En cours |
 | **J2** | Client BitTorrent (clone uTorrent) | L | 🟡 En cours — environ 50 % |
-| **J3** | YouTube : vidéos et playlists → MP3 | L | ⬜ À faire |
+| **J3** | YouTube : vidéos et playlists → MP3 | L | 🟡 En cours — environ 75 % |
 | **J4** | Catalogue de repacks (sources externes) | M | ⬜ À faire |
 | **J5** | Fonctionnalités complémentaires + finalisation | L | ⬜ À faire |
 
@@ -214,6 +214,8 @@ Par conséquent :
 - [ ] Une playlist de 10 titres produit 10 fichiers MP3 valides.
 - [ ] Annulation : les fichiers temporaires sont supprimés.
 - [ ] Les erreurs d'extraction produisent un message exploitable (et un journal complet), jamais un plantage.
+
+**Avancement J3 (environ 75 %) :** extraction des métadonnées et des flux YouTube, validation des URL, sélection des pistes, téléchargement via le moteur HTTP J1, conversion des playlists en MP3 avec métadonnées, téléchargement vidéo et fusion audio/vidéo par FFmpeg. Les détails et appels FFmpeg utilisent des arguments séparés ; les fichiers temporaires sont nettoyés en cas d'échec ou d'annulation. Restent l'interface dédiée et les validations manuelles avec un film libre et une playlist de test, FFmpeg installé.
 
 ### Jalon 4 — Catalogue de repacks (sources externes)
 
