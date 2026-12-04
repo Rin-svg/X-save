@@ -9,6 +9,9 @@ namespace HyperFetch.UI;
 
 public partial class MainWindow : Window
 {
+    private bool _shutdownStarted;
+    private bool _allowClose;
+
     public MainWindow()
     {
         InitializeComponent();
@@ -112,14 +115,40 @@ public partial class MainWindow : Window
 
     private async void OnClosing(object? sender, CancelEventArgs e)
     {
+        if (_allowClose)
+        {
+            return;
+        }
+
         if (DataContext is not MainViewModel viewModel)
         {
             return;
         }
 
-        Closing -= OnClosing;
         e.Cancel = true;
-        await viewModel.StopAsync();
-        Close();
+        if (_shutdownStarted)
+        {
+            return;
+        }
+
+        _shutdownStarted = true;
+        try
+        {
+            await viewModel.StopAsync();
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(
+                this,
+                $"L’arrêt des téléchargements a rencontré une erreur : {exception.Message}",
+                "X-Save — arrêt",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _allowClose = true;
+            Close();
+        }
     }
 }
