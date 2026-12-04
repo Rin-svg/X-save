@@ -4,7 +4,7 @@
 
 Application de bureau **Windows** en **C# / .NET 10** qui regroupe, dans une seule interface, un gestionnaire de téléchargements segmenté (type IDM), un client BitTorrent (type uTorrent), un module YouTube / playlists → MP3 et un catalogue de repacks, avec des fonctionnalités complémentaires (historique, limitation de débit, planification, notifications).
 
-> **Statut actuel : J1 terminé ; J2 en cours (environ 50 %) et J3 en cours (environ 75 %).** Les critères du moteur HTTP, de la reprise et de la virtualisation du J1 sont vérifiés. Le client BitTorrent et les fonctions YouTube (extraction, playlists MP3, téléchargement et fusion vidéo) sont implémentés ; les validations de bout en bout et l'interface dédiée J3 restent à réaliser.
+> **Statut actuel : J1 et J2 terminés ; J3 en cours (environ 75 %) et J4 en cours (premier incrément).** Les critères du moteur HTTP, de la reprise et de la virtualisation du J1 sont vérifiés. Le client BitTorrent est validé par des tests locaux et un téléchargement légal de bout en bout ; les validations manuelles et l'interface dédiée J3 restent à réaliser.
 
 ## Sommaire
 
@@ -147,7 +147,7 @@ Par conséquent :
 | Jalon | Contenu | Taille | Statut |
 |---|---|---|---|
 | **J1** | Socle + gestionnaire de téléchargements (clone IDM) + benchmark | XL | ✅ Terminé |
-| **J2** | Client BitTorrent (clone uTorrent) | L | 🟡 En cours — environ 50 % |
+| **J2** | Client BitTorrent (clone uTorrent) | L | ✅ Terminé |
 | **J3** | YouTube : vidéos et playlists → MP3 | L | 🟡 En cours — environ 75 % |
 | **J4** | Catalogue de repacks (sources externes) | M | 🟡 En cours — RSS/Atom |
 | **J5** | Fonctionnalités complémentaires + finalisation | L | ⬜ À faire |
@@ -189,12 +189,12 @@ Par conséquent :
 
 **Critères d'acceptation**
 
-- [ ] Un torrent **légal** (par ex. image d'une distribution Linux) est téléchargé et vérifié.
-- [ ] Un lien magnet obtient ses métadonnées puis télécharge.
-- [ ] Redémarrage de l'application : les torrents reprennent là où ils étaient.
-- [ ] Un `.torrent` malveillant (chemins `../`, taille démesurée) est **refusé** avec un message clair, et un test le prouve.
+- [x] Un torrent **légal** (image Debian 13.8 netinst) est téléchargé, revérifié et correspond au SHA-256 officiel.
+- [x] Un lien magnet obtient ses métadonnées puis télécharge depuis un seeder local ; un test couvre aussi la restauration de ces métadonnées après redémarrage.
+- [x] Redémarrage du service : les torrents reprennent depuis la bibliothèque persistée, avec sélection de fichiers conservée.
+- [x] Un `.torrent` malveillant (chemin `../`, flux de données trop volumineux ou taille invalide) est refusé avant son enregistrement ; des tests couvrent les chemins et tailles hostiles.
 
-**Avancement J2 (environ 50 %) :** moteur MonoTorrent intégré ; ouverture `.torrent`/magnet, pause/reprise/arrêt/suppression, re-vérification, choix des fichiers, restauration de la bibliothèque au redémarrage et validation des métadonnées/chemins hostiles sont présents. Il reste à valider un téléchargement légal de bout en bout, le vrai parcours magnet avec acquisition des métadonnées, ainsi que l'état détaillé des pairs et les réglages DHT/PEX.
+**Avancement J2 (terminé) :** client MonoTorrent intégré à l'interface, ouverture `.torrent`/magnet (y compris glisser-déposer), pause/reprise/arrêt/suppression, re-vérification, sélection des fichiers, restauration après redémarrage, état des pairs et réglages DHT/PEX. Les protections contre les métadonnées et chemins hostiles sont testées ; un téléchargement Debian légal a été complété puis vérifié par son SHA-256 officiel, et le parcours magnet a été testé avec un tracker local.
 
 ### Jalon 3 — YouTube : vidéos et playlists → MP3
 
