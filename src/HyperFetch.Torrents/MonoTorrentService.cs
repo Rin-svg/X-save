@@ -32,7 +32,8 @@ public sealed class MonoTorrentService : ITorrentService
             AutoSaveLoadDhtCache = true,
             AutoSaveLoadFastResume = true,
             AutoSaveLoadMagnetLinkMetadata = true,
-            UsePartialFiles = true
+            UsePartialFiles = true,
+            MaximumDownloadRate = (int)Math.Min(_networkOptions.MaximumDownloadRate, int.MaxValue)
         };
         Directory.CreateDirectory(builder.CacheDirectory);
         _engine = new ClientEngine(builder.ToSettings());
@@ -380,9 +381,9 @@ public sealed class MonoTorrentService : ITorrentService
         TorrentManager manager,
         CancellationToken cancellationToken = default)
     {
-        if (manager.State != TorrentState.Stopped && manager.State.ToString() != "Stopping")
+        if (manager.State != TorrentState.Stopped)
         {
-            await manager.StopAsync();
+            await manager.StopAsync().WaitAsync(cancellationToken).ConfigureAwait(false);
         }
 
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));

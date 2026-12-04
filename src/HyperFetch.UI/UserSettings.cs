@@ -21,9 +21,15 @@ public sealed record UserSettings
 
     public int MaxConnections { get; init; } = 8;
 
+    public int GlobalMaxDownloadMegabytesPerSecond { get; set; }
+
     public bool EnableDht { get; set; } = true;
 
     public bool EnablePeerExchange { get; set; } = true;
+
+    public string OllamaBaseUrl { get; set; } = "http://127.0.0.1:11434";
+
+    public string OllamaModel { get; set; } = "llama3.2:1b";
 
     public static string SettingsPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
@@ -58,11 +64,13 @@ public sealed record UserSettings
     public HttpDownloadOptions CreateDownloadOptions() => new()
     {
         MaxConcurrentDownloads = MaxConcurrentDownloads,
-        MaxConnections = MaxConnections
+        MaxConnections = MaxConnections,
+        GlobalMaxDownloadBytesPerSecond = checked((long)GlobalMaxDownloadMegabytesPerSecond * 1024 * 1024)
     };
 
     public TorrentNetworkOptions CreateTorrentNetworkOptions() =>
-        new(EnableDht, EnablePeerExchange);
+        new(EnableDht, EnablePeerExchange,
+            checked((long)GlobalMaxDownloadMegabytesPerSecond * 1024 * 1024));
 
     private void Validate()
     {
@@ -76,6 +84,19 @@ public sealed record UserSettings
         {
             throw new InvalidDataException("MaxConnections doit être compris entre 1 et 64.");
         }
+
+        if (GlobalMaxDownloadMegabytesPerSecond is < 0 or > 10000)
+        {
+            throw new InvalidDataException(
+                "GlobalMaxDownloadMegabytesPerSecond doit être compris entre 0 et 10000.");
+        }
+
+        if (!Uri.TryCreate(OllamaBaseUrl, UriKind.Absolute, out var ollamaUri) ||
+            (ollamaUri.Scheme != Uri.UriSchemeHttp && ollamaUri.Scheme != Uri.UriSchemeHttps))
+        {
+            throw new InvalidDataException("OllamaBaseUrl doit être une adresse HTTP ou HTTPS.");
+        }
+        ArgumentException.ThrowIfNullOrWhiteSpace(OllamaModel);
 
         _ = Path.GetFullPath(DownloadDirectory);
     }

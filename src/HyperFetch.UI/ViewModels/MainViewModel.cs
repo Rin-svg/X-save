@@ -1,10 +1,23 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using HyperFetch.Core;
+using System.Collections.Concurrent;
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Data.Common;
+using System.Diagnostics;
+using System.IO;
+using System.Net.Http;
+using System.Threading.Channels;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using HyperFetch.Core.Downloads;
+using HyperFetch.Core.AI;
 using HyperFetch.Core.Catalog;
 using HyperFetch.Core.Downloads;
 using HyperFetch.Core.Torrents;
 using HyperFetch.Downloads;
+using HyperFetch.Infrastructure;
 using HyperFetch.Torrents;
 using Microsoft.Extensions.Logging;
 using Microsoft.Win32;
@@ -21,9 +34,13 @@ namespace HyperFetch.UI.ViewModels;
 public partial class MainViewModel : ObservableObject
 {
     private readonly IDownloadService _downloadService;
+    private readonly IDownloadHistoryStore _historyStore;
     private readonly ITorrentService _torrentService;
     private readonly MediaDownloadViewModel _mediaDownload;
     private readonly HttpClient _httpClient;
+    private readonly HttpDownloadOptions _httpDownloadOptions;
+    private readonly ILocalAiService _localAi;
+    private readonly DownloadScheduler _downloadScheduler;
     private readonly ILogger<MainViewModel> _logger;
     private readonly Dispatcher _dispatcher;
     private readonly DispatcherTimer _torrentRefreshTimer;
@@ -34,25 +51,39 @@ public partial class MainViewModel : ObservableObject
 
     public MainViewModel(
         IDownloadService downloadService,
+        IDownloadHistoryStore historyStore,
         ITorrentService torrentService,
+        IEnumerable<ICatalogSource> catalogSources,
         MediaDownloadViewModel mediaDownload,
-        ICatalogSource catalogSource,
         HttpClient httpClient,
         HttpDownloadOptions options,
+        ILocalAiService localAi,
         UserSettings settings,
         ILogger<MainViewModel> logger,
         ILoggerFactory loggerFactory)
     {
         _downloadService = downloadService;
+        _historyStore = historyStore;
         _torrentService = torrentService;
         _mediaDownload = mediaDownload;
         _httpClient = httpClient;
+        _httpDownloadOptions = options;
+        _localAi = localAi;
         _logger = logger;
         Settings = settings;
-        Catalog = new CatalogViewModel(catalogSource, loggerFactory.CreateLogger<CatalogViewModel>(), OpenCatalogLinkAsync);
+        ollamaBaseUrl = settings.OllamaBaseUrl;
+        ollamaModel = settings.OllamaModel;
+        Catalog = new CatalogViewModel(catalogSources, loggerFactory.CreateLogger<CatalogViewModel>(), OpenCatalogLinkAsync);
         enableDht = settings.EnableDht;
         enablePeerExchange = settings.EnablePeerExchange;
+        globalMaxDownloadMegabytesPerSecond = settings.GlobalMaxDownloadMegabytesPerSecond;
         _dispatcher = Application.Current?.Dispatcher ?? Dispatcher.CurrentDispatcher;
+        _downloadScheduler = new DownloadScheduler(
+            async (source, cancellationToken) =>
+            {
+                await _dispatcher.InvokeAsync(() => AddDownloadFromUrl(source.AbsoluteUri));
+            },
+            () => _dispatcher.Invoke(PauseDownloads));
         var torrentRefreshTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         torrentRefreshTimer.Tick += (_, _) => RefreshTorrents();
         torrentRefreshTimer.Start();
@@ -63,6 +94,7 @@ public partial class MainViewModel : ObservableObject
     }
 
     public ObservableCollection<DownloadEntryViewModel> Downloads { get; } = [];
+    public ObservableCollection<DownloadHistoryEntry> DownloadHistory { get; } = [];
     public ObservableCollection<TorrentSnapshot> Torrents { get; } = [];
     public ObservableCollection<TorrentFileSelectionViewModel> TorrentFiles { get; } = [];
     public MediaDownloadViewModel MediaDownload => _mediaDownload;
@@ -79,6 +111,21 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     private DownloadEntryViewModel? selectedDownload;
+
+    [ObservableProperty]
+    private DownloadHistoryEntry? selectedHistoryEntry;
+
+    [ObservableProperty]
+    private string historySearchText = string.Empty;
+
+    [ObservableProperty]
+    private int globalMaxDownloadMegabytesPerSecond;
+
+    [ObservableProperty]
+    private string scheduledStart = string.Empty;
+
+    [ObservableProperty]
+    private string scheduledStop = string.Empty;
 
     [ObservableProperty]
     private TorrentSnapshot? selectedTorrent;
@@ -115,9 +162,133 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
+    [RelayCommand]
+    public async Task LoadHistoryAsync()
+    {
+        try
+        {
+            var entries = await _historyStore.SearchAsync(HistorySearchText, _shutdown.Token);
+            await _dispatcher.InvokeAsync(() =>
+            {
+                DownloadHistory.Clear();
+                foreach (var entry in entries)
+                {
+                    DownloadHistory.Add(entry);
+                }
+
+                SelectedHistoryEntry = null;
+            });
+        }
+        catch (OperationCanceledException) when (_shutdown.IsCancellationRequested)
+        {
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                           InvalidOperationException or DbException)
+        {
+            Status = $"Impossible de charger l’historique : {exception.Message}";
+            _logger.LogError(exception, "Could not load download history");
+        }
+    }
+
+    [RelayCommand]
+    private void ScheduleDownload()
+    {
+        if (!Uri.TryCreate(Url, UriKind.Absolute, out var source) ||
+            (source.Scheme != Uri.UriSchemeHttp && source.Scheme != Uri.UriSchemeHttps))
+        {
+            Status = "Saisissez une URL HTTP ou HTTPS valide.";
+            return;
+        }
+
+        if (!DateTimeOffset.TryParse(ScheduledStart, out var start))
+        {
+            Status = "Heure de début invalide.";
+            return;
+        }
+
+        DateTimeOffset? stop = null;
+        if (!string.IsNullOrWhiteSpace(ScheduledStop))
+        {
+            if (!DateTimeOffset.TryParse(ScheduledStop, out var parsedStop))
+            {
+                Status = "Heure d'arrêt invalide.";
+                return;
+            }
+
+            stop = parsedStop;
+        }
+
+        if (stop is not null && stop <= start)
+        {
+            Status = "La fin doit être postérieure au début.";
+            return;
+        }
+
+        _downloadScheduler.SetSchedule(new DownloadSchedule(source, start, stop));
+        Status = $"Téléchargement planifié pour {start:G}.";
+    }
+
+    [RelayCommand]
+    private void RepeatSelectedHistoryDownload()
+    {
+        if (SelectedHistoryEntry is { } entry)
+        {
+            AddDownloadFromUrl(entry.Source);
+        }
+    }
+
+    [RelayCommand]
+    private void OpenSelectedHistoryLocation()
+    {
+        if (SelectedHistoryEntry is not { } entry)
+        {
+            return;
+        }
+
+        var directory = Path.GetDirectoryName(entry.FilePath);
+        if (directory is null || !Directory.Exists(directory))
+        {
+            Status = "Le dossier du téléchargement n’existe plus.";
+            return;
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo("explorer.exe", directory) { UseShellExecute = true });
+        }
+        catch (Exception exception) when (exception is Win32Exception or InvalidOperationException)
+        {
+            Status = $"Impossible d’ouvrir le dossier : {exception.Message}";
+            _logger.LogError(exception, "Could not open download history location {Path}", directory);
+        }
+    }
+
     partial void OnEnableDhtChanged(bool value) => SaveTorrentNetworkOptions();
 
     partial void OnEnablePeerExchangeChanged(bool value) => SaveTorrentNetworkOptions();
+
+    partial void OnGlobalMaxDownloadMegabytesPerSecondChanged(int value) => SaveDownloadLimit();
+
+    private void SaveDownloadLimit()
+    {
+        Settings.GlobalMaxDownloadMegabytesPerSecond = GlobalMaxDownloadMegabytesPerSecond;
+        try
+        {
+            Settings.Save();
+            _httpDownloadOptions.GlobalMaxDownloadBytesPerSecond =
+                checked((long)GlobalMaxDownloadMegabytesPerSecond * 1024 * 1024);
+            _torrentService.ConfigureNetworkOptions(Settings.CreateTorrentNetworkOptions());
+            Status = GlobalMaxDownloadMegabytesPerSecond == 0
+                ? "Limite globale désactivée."
+                : $"Limite globale réglée sur {GlobalMaxDownloadMegabytesPerSecond} Mo/s.";
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                           ArgumentException or InvalidDataException)
+        {
+            Status = $"Impossible d'enregistrer la limite : {exception.Message}";
+            _logger.LogError(exception, "Could not save download limit");
+        }
+    }
 
     private void SaveTorrentNetworkOptions()
     {
@@ -299,6 +470,84 @@ public partial class MainViewModel : ObservableObject
     private string status = "Prêt.";
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AskLocalAiCommand))]
+    private string aiPrompt = string.Empty;
+
+    [ObservableProperty]
+    private string aiResponse = string.Empty;
+
+    [ObservableProperty]
+    private string ollamaBaseUrl;
+
+    [ObservableProperty]
+    private string ollamaModel;
+
+    [ObservableProperty]
+    private bool isLocalAiBusy;
+
+    [RelayCommand]
+    private async Task AskLocalAiAsync(CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(AiPrompt))
+        {
+            Status = "Saisissez une question pour l’IA locale.";
+            return;
+        }
+
+        IsLocalAiBusy = true;
+        AiResponse = string.Empty;
+        try
+        {
+            AiResponse = await _localAi.CompleteAsync(
+                AiPrompt,
+                "Tu es l’assistant local de HyperFetch. Réponds en français, avec des instructions concises et sûres.",
+                cancellationToken).ConfigureAwait(false);
+            Status = "Réponse reçue depuis Ollama.";
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            Status = "Requête Ollama annulée.";
+        }
+        catch (Exception exception) when (exception is HttpRequestException or InvalidDataException)
+        {
+            AiResponse = $"Impossible de joindre Ollama : {exception.Message}";
+            Status = "L’IA locale n’est pas disponible.";
+            _logger.LogWarning(exception, "Local Ollama request failed");
+        }
+        finally
+        {
+            IsLocalAiBusy = false;
+        }
+    }
+
+    partial void OnOllamaBaseUrlChanged(string value)
+    {
+        Settings.OllamaBaseUrl = value;
+        SaveOllamaSettings();
+    }
+
+    partial void OnOllamaModelChanged(string value)
+    {
+        Settings.OllamaModel = value;
+        SaveOllamaSettings();
+    }
+
+    private void SaveOllamaSettings()
+    {
+        try
+        {
+            Settings.Save();
+            Status = "Configuration Ollama enregistrée. Le redémarrage applique l’adresse ou le modèle.";
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                           ArgumentException or InvalidDataException)
+        {
+            Status = $"Impossible d’enregistrer Ollama : {exception.Message}";
+            _logger.LogWarning(exception, "Could not save Ollama settings");
+        }
+    }
+
+    [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(OpenMagnetCommand))]
     private string magnetUri = string.Empty;
 
@@ -424,6 +673,9 @@ public partial class MainViewModel : ObservableObject
 
     private async Task OpenCatalogTorrentFileAsync(Uri torrentUri, CancellationToken cancellationToken)
     {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(15));
+        var catalogCancellationToken = timeout.Token;
         var temporaryDirectory = Path.Combine(
             Path.GetTempPath(),
             $"HyperFetch.Catalog.{Guid.NewGuid():N}");
@@ -435,12 +687,13 @@ public partial class MainViewModel : ObservableObject
             using var response = await _httpClient.GetAsync(
                 torrentUri,
                 HttpCompletionOption.ResponseHeadersRead,
-                cancellationToken);
+                catalogCancellationToken);
             response.EnsureSuccessStatusCode();
             if (response.RequestMessage?.RequestUri is not { } finalUri ||
-                (finalUri.Scheme != Uri.UriSchemeHttp && finalUri.Scheme != Uri.UriSchemeHttps))
+                (finalUri.Scheme != Uri.UriSchemeHttp && finalUri.Scheme != Uri.UriSchemeHttps) ||
+                !string.IsNullOrEmpty(finalUri.UserInfo))
             {
-                throw new InvalidDataException("Le lien torrent redirige vers un schéma non autorisé.");
+                throw new InvalidDataException("Le lien torrent redirige vers une adresse non autorisée.");
             }
 
             var maximumSize = TorrentPathValidator.MaximumTorrentFileSizeBytes;
@@ -450,7 +703,7 @@ public partial class MainViewModel : ObservableObject
                 throw new InvalidDataException("La taille du fichier torrent dépasse la limite autorisée.");
             }
 
-            await using var responseStream = await response.Content.ReadAsStreamAsync(cancellationToken);
+            await using var responseStream = await response.Content.ReadAsStreamAsync(catalogCancellationToken);
             await using var output = new FileStream(
                 torrentPath,
                 FileMode.CreateNew,
@@ -462,7 +715,7 @@ public partial class MainViewModel : ObservableObject
             long totalBytes = 0;
             while (true)
             {
-                var bytesRead = await responseStream.ReadAsync(buffer, cancellationToken);
+                var bytesRead = await responseStream.ReadAsync(buffer, catalogCancellationToken);
                 if (bytesRead == 0)
                 {
                     break;
@@ -474,7 +727,7 @@ public partial class MainViewModel : ObservableObject
                     throw new InvalidDataException("La taille du fichier torrent dépasse la limite autorisée.");
                 }
 
-                await output.WriteAsync(buffer.AsMemory(0, bytesRead), cancellationToken);
+                await output.WriteAsync(buffer.AsMemory(0, bytesRead), catalogCancellationToken);
             }
 
             if (totalBytes == 0)
@@ -482,11 +735,11 @@ public partial class MainViewModel : ObservableObject
                 throw new InvalidDataException("Le serveur a renvoyé un fichier torrent vide.");
             }
 
-            await output.FlushAsync(cancellationToken);
+            await output.FlushAsync(catalogCancellationToken);
             var torrent = await _torrentService.OpenTorrentAsync(
                 torrentPath,
                 TorrentDestinationDirectory,
-                cancellationToken);
+                catalogCancellationToken);
             Torrents.Insert(0, torrent);
             Status = "Fichier torrent chargé depuis le catalogue.";
         }
@@ -706,6 +959,7 @@ public partial class MainViewModel : ObservableObject
     public async Task StopAsync()
     {
         _torrentRefreshTimer.Stop();
+        _downloadScheduler.Dispose();
         _queue.Writer.TryComplete();
         _shutdown.Cancel();
         foreach (var active in _activeDownloads.Values)
@@ -770,6 +1024,25 @@ public partial class MainViewModel : ObservableObject
                     ? "Terminé — plages non prises en charge (connexion unique)"
                     : "Terminé";
             });
+
+            var historyEntry = new DownloadHistoryEntry(
+                0,
+                download.Request.Source.AbsoluteUri,
+                result.FilePath,
+                result.BytesDownloaded,
+                DateTimeOffset.UtcNow);
+            try
+            {
+                await _historyStore.AddAsync(historyEntry, CancellationToken.None).ConfigureAwait(false);
+                await _dispatcher.InvokeAsync(() => DownloadHistory.Insert(0, historyEntry));
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                               InvalidOperationException or DbException)
+            {
+                await _dispatcher.InvokeAsync(() =>
+                    Status = $"Téléchargement terminé, mais l’historique n’a pas pu être enregistré : {exception.Message}");
+                _logger.LogError(exception, "Could not persist completed download {Path}", result.FilePath);
+            }
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
