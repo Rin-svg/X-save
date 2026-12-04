@@ -92,6 +92,14 @@ public sealed class YoutubeExplodePlaylistAudioDownloaderTests
             await File.WriteAllTextAsync(filePath, "audio", cancellationToken);
             return new DownloadResult(filePath, 5);
         }
+
+        public Task<IReadOnlyList<DownloadRequest>> GetResumableDownloadsAsync(
+            string destinationDirectory,
+            CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return Task.FromResult<IReadOnlyList<DownloadRequest>>([]);
+        }
     }
 
     private sealed class TemporaryDirectory : IDisposable

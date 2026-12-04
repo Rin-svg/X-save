@@ -1,3 +1,4 @@
+using System.Text.Json;
 using HyperFetch.Core.Torrents;
 using MonoTorrent;
 using MonoTorrent.Client;
@@ -6,18 +7,32 @@ namespace HyperFetch.Torrents;
 
 public sealed class MonoTorrentService : ITorrentService
 {
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly object _sync = new();
     private readonly ClientEngine _engine;
-    private readonly Dictionary<Guid, TorrentManager> _managers = [];
+    private readonly string _cacheDirectory;
+    private readonly string _manifestPath;
+    private readonly SemaphoreSlim _manifestLock = new(1, 1);
+    private readonly Dictionary<Guid, ManagedTorrent> _managers = [];
 
-    public MonoTorrentService()
+    public MonoTorrentService(string? appDataDirectory = null)
     {
+        var root = appDataDirectory ?? Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "HyperFetch");
+        _cacheDirectory = Path.Combine(root, "Torrents");
+        _manifestPath = Path.Combine(_cacheDirectory, "library.json");
+        Directory.CreateDirectory(_cacheDirectory);
+
         var builder = new EngineSettingsBuilder
         {
+            CacheDirectory = Path.Combine(_cacheDirectory, "cache"),
+            AutoSaveLoadDhtCache = true,
             AutoSaveLoadFastResume = true,
             AutoSaveLoadMagnetLinkMetadata = true,
             UsePartialFiles = true
         };
+        Directory.CreateDirectory(builder.CacheDirectory);
         _engine = new ClientEngine(builder.ToSettings());
     }
 
@@ -27,18 +42,31 @@ public sealed class MonoTorrentService : ITorrentService
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(torrentPath);
-        ValidateDestination(destinationDirectory);
+        var sourcePath = Path.GetFullPath(torrentPath);
+        TorrentPathValidator.ValidateTorrentFileSize(new FileInfo(sourcePath).Length);
+        var torrentId = Guid.NewGuid();
+        var cachedPath = GetCachedTorrentPath(torrentId);
+        File.Copy(sourcePath, cachedPath);
 
-        await using var stream = File.OpenRead(torrentPath);
-        var torrent = await Torrent.LoadAsync(stream);
-        cancellationToken.ThrowIfCancellationRequested();
+        try
+        {
+            await using var stream = File.OpenRead(cachedPath);
+            var torrent = await Torrent.LoadAsync(stream);
+            cancellationToken.ThrowIfCancellationRequested();
+            TorrentPathValidator.ValidateFilePaths(torrent.Files.Select(file => file.Path));
 
-        TorrentPathValidator.ValidateFilePaths(torrent.Files.Select(file => file.Path));
-        Directory.CreateDirectory(destinationDirectory);
-        var manager = await _engine.AddAsync(torrent, destinationDirectory);
-        await manager.StartAsync();
-        var snapshot = Register(manager);
-        return snapshot;
+            var destination = PrepareDestination(destinationDirectory);
+            var manager = await _engine.AddAsync(torrent, destination);
+            var managed = Register(manager, TorrentSource.FromFile(cachedPath, destination), torrentId);
+            await manager.StartAsync();
+            await SaveManifestAsync(cancellationToken);
+            return CreateSnapshot(managed);
+        }
+        catch
+        {
+            File.Delete(cachedPath);
+            throw;
+        }
     }
 
     public async Task<TorrentSnapshot> OpenMagnetAsync(
@@ -47,18 +75,101 @@ public sealed class MonoTorrentService : ITorrentService
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(magnetUri);
-        ValidateDestination(destinationDirectory);
-
         if (!MagnetLink.TryParse(magnetUri, out var magnetLink))
         {
             throw new ArgumentException("Lien magnet invalide.", nameof(magnetUri));
         }
 
-        Directory.CreateDirectory(destinationDirectory);
+        var destination = PrepareDestination(destinationDirectory);
         await _engine.DownloadMetadataAsync(magnetLink, cancellationToken);
-        var manager = await _engine.AddAsync(magnetLink, destinationDirectory);
+        var manager = await _engine.AddAsync(magnetLink, destination);
+        var managed = Register(manager, TorrentSource.FromMagnet(magnetUri, destination));
         await manager.StartAsync();
-        return Register(manager);
+        await SaveManifestAsync(cancellationToken);
+        return CreateSnapshot(managed);
+    }
+
+    public async Task RestoreAsync(CancellationToken cancellationToken = default)
+    {
+        if (!File.Exists(_manifestPath))
+        {
+            return;
+        }
+
+        await using var stream = File.OpenRead(_manifestPath);
+        var entries = await JsonSerializer.DeserializeAsync<List<PersistedTorrent>>(
+            stream,
+            JsonOptions,
+            cancellationToken) ?? [];
+        if (entries.Select(entry => entry.Id).Distinct().Count() != entries.Count)
+        {
+            throw new InvalidDataException("Le fichier de reprise contient des identifiants de torrent en double.");
+        }
+
+        foreach (var entry in entries)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (entry.Id == Guid.Empty)
+            {
+                continue;
+            }
+            var destination = PrepareDestination(entry.DestinationDirectory);
+
+            TorrentManager manager;
+            if (entry.MagnetUri is { } magnetUri)
+            {
+                if (!MagnetLink.TryParse(magnetUri, out var magnet))
+                {
+                    throw new InvalidDataException("Le fichier de reprise contient un lien magnet invalide.");
+                }
+
+                manager = await _engine.AddAsync(magnet, destination);
+            }
+            else if (entry.TorrentFilePath is { } torrentPath)
+            {
+                var safeTorrentPath = GetCachedTorrentPath(entry.Id);
+                if (!PathEquals(torrentPath, safeTorrentPath))
+                {
+                    throw new InvalidDataException("Le fichier de reprise référence un torrent hors du cache autorisé.");
+                }
+
+                if (!File.Exists(safeTorrentPath))
+                {
+                    throw new FileNotFoundException(
+                        "Un fichier torrent requis pour la reprise est introuvable.",
+                        safeTorrentPath);
+                }
+
+                TorrentPathValidator.ValidateTorrentFileSize(new FileInfo(safeTorrentPath).Length);
+                var torrent = await Torrent.LoadAsync(safeTorrentPath);
+                TorrentPathValidator.ValidateFilePaths(torrent.Files.Select(file => file.Path));
+                manager = await _engine.AddAsync(torrent, destination);
+            }
+            else
+            {
+                throw new InvalidDataException("Le fichier de reprise ne contient ni torrent ni lien magnet.");
+            }
+
+            lock (_sync)
+            {
+                if (_managers.ContainsKey(entry.Id))
+                {
+                    continue;
+                }
+
+                _managers.Add(entry.Id, new ManagedTorrent(
+                    entry.Id,
+                    manager,
+                    new TorrentSource(entry.MagnetUri, entry.MagnetUri is null ? GetCachedTorrentPath(entry.Id) : null, destination)));
+            }
+
+            if (entry.SelectedFilePaths is { Count: > 0 })
+            {
+                await ApplyFileSelectionAsync(manager, entry.SelectedFilePaths, cancellationToken);
+            }
+
+            await manager.StartAsync();
+        }
     }
 
     public IReadOnlyList<TorrentSnapshot> GetTorrents()
@@ -72,81 +183,100 @@ public sealed class MonoTorrentService : ITorrentService
     public async Task PauseAsync(Guid torrentId, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        await GetManager(torrentId).PauseAsync();
+        await GetManaged(torrentId).Manager.PauseAsync();
     }
 
     public async Task ResumeAsync(Guid torrentId, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        await GetManager(torrentId).StartAsync();
+        await GetManaged(torrentId).Manager.StartAsync();
     }
 
     public async Task StopAsync(Guid torrentId, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        await GetManager(torrentId).StopAsync();
+        await GetManaged(torrentId).Manager.StopAsync();
     }
 
     public async Task RemoveAsync(Guid torrentId, bool deleteData, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var manager = GetManager(torrentId);
-        var mode = deleteData
+        var managed = GetManaged(torrentId);
+        var removeMode = deleteData
             ? RemoveMode.CacheDataAndDownloadedData
             : RemoveMode.CacheDataOnly;
-        await _engine.RemoveAsync(manager, mode);
+        await _engine.RemoveAsync(managed.Manager, removeMode);
 
         lock (_sync)
         {
             _managers.Remove(torrentId);
         }
+
+        if (managed.Source.TorrentFilePath is { } cachedPath && File.Exists(cachedPath))
+        {
+            File.Delete(cachedPath);
+        }
+
+        await SaveManifestAsync(cancellationToken);
     }
 
     public async Task HashCheckAsync(Guid torrentId, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        await GetManager(torrentId).HashCheckAsync(true);
+        await GetManaged(torrentId).Manager.HashCheckAsync(true);
+    }
+
+    public async Task SetFileSelectionAsync(
+        Guid torrentId,
+        IReadOnlyCollection<string> selectedFilePaths,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(selectedFilePaths);
+        cancellationToken.ThrowIfCancellationRequested();
+        var manager = GetManaged(torrentId).Manager;
+        await ApplyFileSelectionAsync(manager, selectedFilePaths, cancellationToken);
+        await SaveManifestAsync(cancellationToken);
     }
 
     public async ValueTask DisposeAsync()
     {
+        await SaveManifestAsync(CancellationToken.None);
         await _engine.StopAllAsync();
+        _manifestLock.Dispose();
     }
 
-    private TorrentSnapshot Register(TorrentManager manager)
+    private ManagedTorrent Register(TorrentManager manager, TorrentSource source, Guid? id = null)
     {
-        var id = Guid.NewGuid();
+        var managed = new ManagedTorrent(id ?? Guid.NewGuid(), manager, source);
         lock (_sync)
         {
-            _managers[id] = manager;
+            _managers.Add(managed.Id, managed);
         }
 
-        return CreateSnapshot(manager, id);
+        return managed;
     }
 
-    private TorrentManager GetManager(Guid torrentId)
+    private ManagedTorrent GetManaged(Guid id)
     {
         lock (_sync)
         {
-            if (_managers.TryGetValue(torrentId, out var manager))
+            if (_managers.TryGetValue(id, out var managed))
             {
-                return manager;
+                return managed;
             }
         }
 
         throw new KeyNotFoundException("Torrent introuvable.");
     }
 
-    private TorrentSnapshot CreateSnapshot(TorrentManager manager) =>
-        CreateSnapshot(manager, FindId(manager));
-
-    private TorrentSnapshot CreateSnapshot(TorrentManager manager, Guid id)
+    private TorrentSnapshot CreateSnapshot(ManagedTorrent managed)
     {
+        var manager = managed.Manager;
         var files = manager.Files.Select(file => new TorrentFileSnapshot(
             file.Path,
             file.Length,
-            file.BitField is null ? 0 : file.BitField.PercentComplete / 100d)).ToList();
-
+            file.BitField.PercentComplete / 100d,
+            file.Priority != Priority.DoNotDownload)).ToList();
         var peers = manager.GetPeersAsync().GetAwaiter().GetResult()
             .Select(peer => new TorrentPeerSnapshot(
                 peer.Uri?.Host ?? "Inconnu",
@@ -156,43 +286,124 @@ public sealed class MonoTorrentService : ITorrentService
             .ToList();
 
         return new TorrentSnapshot(
-            id,
-            "Torrent",
+            managed.Id,
+            manager.Torrent?.Name.ToString() ?? "Récupération des métadonnées",
             manager.State.ToString(),
             manager.Progress,
-            _engine.TotalDownloadRate,
-            _engine.TotalUploadRate,
+            manager.Monitor.DownloadRate,
+            manager.Monitor.UploadRate,
             files.Sum(file => file.Length),
-            manager.SavePath,
+            managed.Source.DestinationDirectory,
             files,
             peers,
-            peers.Count(peer => peer.DownloadRate >= 0),
-            peers.Count);
+            manager.Peers.Seeds,
+            manager.Peers.Leechs);
     }
 
-    private Guid FindId(TorrentManager manager)
+    private async Task SaveManifestAsync(CancellationToken cancellationToken)
     {
-        lock (_sync)
+        await _manifestLock.WaitAsync(cancellationToken);
+        try
         {
-            foreach (var pair in _managers)
+            List<PersistedTorrent> entries;
+            lock (_sync)
             {
-                if (ReferenceEquals(pair.Value, manager))
+                entries = _managers.Values.Select(managed => new PersistedTorrent(
+                    managed.Id,
+                    managed.Source.MagnetUri,
+                    managed.Source.TorrentFilePath,
+                    managed.Source.DestinationDirectory,
+                    managed.Manager.Files
+                        .Where(file => file.Priority != Priority.DoNotDownload)
+                        .Select(file => file.Path)
+                        .ToList())).ToList();
+            }
+
+            var temporaryPath = $"{_manifestPath}.{Guid.NewGuid():N}.tmp";
+            try
+            {
+                await using (var stream = new FileStream(
+                                 temporaryPath,
+                                 FileMode.CreateNew,
+                                 FileAccess.Write,
+                                 FileShare.None,
+                                 4096,
+                                 FileOptions.Asynchronous | FileOptions.WriteThrough))
                 {
-                    return pair.Key;
+                    await JsonSerializer.SerializeAsync(stream, entries, JsonOptions, cancellationToken);
+                    await stream.FlushAsync(cancellationToken);
+                }
+
+                File.Move(temporaryPath, _manifestPath, overwrite: true);
+            }
+            finally
+            {
+                if (File.Exists(temporaryPath))
+                {
+                    File.Delete(temporaryPath);
                 }
             }
         }
-
-        return Guid.Empty;
+        finally
+        {
+            _manifestLock.Release();
+        }
     }
 
-    private static void ValidateDestination(string destinationDirectory)
+    private static string PrepareDestination(string destinationDirectory)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(destinationDirectory);
         var fullPath = Path.GetFullPath(destinationDirectory);
-        if (fullPath.EndsWith(Path.DirectorySeparatorChar.ToString(), StringComparison.Ordinal))
+        Directory.CreateDirectory(fullPath);
+        return fullPath;
+    }
+
+    private string GetCachedTorrentPath(Guid torrentId) =>
+        Path.Combine(_cacheDirectory, $"{torrentId:N}.torrent");
+
+    private static bool PathEquals(string first, string second) =>
+        string.Equals(
+            Path.GetFullPath(first),
+            Path.GetFullPath(second),
+            OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+
+    private static async Task ApplyFileSelectionAsync(
+        TorrentManager manager,
+        IReadOnlyCollection<string> selectedFilePaths,
+        CancellationToken cancellationToken)
+    {
+        var selected = selectedFilePaths.ToHashSet(StringComparer.Ordinal);
+        var files = manager.Files.ToList();
+        var knownPaths = files.Select(file => file.Path).ToHashSet(StringComparer.Ordinal);
+        if (selected.Count == 0 || !selected.IsSubsetOf(knownPaths))
         {
-            return;
+            throw new InvalidDataException("La sélection de fichiers enregistrée est invalide.");
+        }
+
+        foreach (var file in files)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            await manager.SetFilePriorityAsync(
+                file,
+                selected.Contains(file.Path) ? Priority.Normal : Priority.DoNotDownload);
         }
     }
+
+    private sealed record ManagedTorrent(Guid Id, TorrentManager Manager, TorrentSource Source);
+
+    private sealed record TorrentSource(string? MagnetUri, string? TorrentFilePath, string DestinationDirectory)
+    {
+        public static TorrentSource FromMagnet(string magnetUri, string destination) =>
+            new(magnetUri, null, destination);
+
+        public static TorrentSource FromFile(string torrentFilePath, string destination) =>
+            new(null, torrentFilePath, destination);
+    }
+
+    private sealed record PersistedTorrent(
+        Guid Id,
+        string? MagnetUri,
+        string? TorrentFilePath,
+        string DestinationDirectory,
+        List<string>? SelectedFilePaths);
 }

@@ -93,6 +93,55 @@ public sealed class HttpDownloadServiceTests
         Assert.Empty(Directory.GetFiles(directory.Path));
     }
 
+    [Fact]
+    public async Task DownloadAsync_ResumesCompletedSegmentsWithoutRequestingThemAgain()
+    {
+        var data = Enumerable.Range(0, 2048).Select(index => (byte)(index % 251)).ToArray();
+        using var directory = new TemporaryDirectory();
+        using var handler = new InterruptAfterFirstRangeHandler(data);
+        using var client = CreateClient(handler);
+        var service = new HttpDownloadService(client, new HttpDownloadOptions
+        {
+            MaxConnections = 1,
+            SegmentSizeBytes = 512,
+            MinimumSegmentedSizeBytes = 1,
+            BufferSizeBytes = 128
+        });
+        using var cancellation = new CancellationTokenSource();
+        var progress = new InlineProgress<DownloadProgress>(report =>
+        {
+            if (report.BytesReceived >= 512)
+            {
+                cancellation.Cancel();
+            }
+        });
+        var request = new DownloadRequest(new Uri("https://example.test/resume.bin"), directory.Path);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            service.DownloadAsync(request, progress, cancellation.Token));
+
+        var resumable = await service.GetResumableDownloadsAsync(directory.Path);
+        Assert.Single(resumable);
+
+        using var secondClient = CreateClient(handler);
+        var resumedService = new HttpDownloadService(secondClient, new HttpDownloadOptions
+        {
+            MaxConnections = 1,
+            SegmentSizeBytes = 512,
+            MinimumSegmentedSizeBytes = 1,
+            BufferSizeBytes = 128
+        });
+        var result = await resumedService.DownloadAsync(request);
+
+        Assert.Equal(data, await File.ReadAllBytesAsync(result.FilePath));
+        Assert.Equal(1, handler.GetRangeRequestCount(0));
+        Assert.Equal(1, handler.GetRangeRequestCount(1));
+        Assert.Equal(1, handler.GetRangeRequestCount(2));
+        Assert.Equal(1, handler.GetRangeRequestCount(3));
+        Assert.Empty(Directory.GetFiles(directory.Path, "*.part"));
+        Assert.Empty(Directory.GetFiles(directory.Path, "*.json"));
+    }
+
     private static HttpClient CreateClient(HttpMessageHandler handler) => new(handler);
 
     private sealed class MemoryDownloadHandler(
@@ -171,5 +220,48 @@ public sealed class HttpDownloadServiceTests
 
             return Task.FromResult(new HttpResponseMessage(statusCode));
         }
+    }
+
+    private sealed class InterruptAfterFirstRangeHandler(byte[] data) : HttpMessageHandler
+    {
+        private readonly Dictionary<int, int> _rangeRequests = [];
+
+        public int GetRangeRequestCount(int segmentIndex) =>
+            _rangeRequests.GetValueOrDefault(segmentIndex);
+
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            if (request.Method == HttpMethod.Head)
+            {
+                var head = new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new ByteArrayContent([])
+                };
+                head.Content.Headers.ContentLength = data.Length;
+                head.Headers.AcceptRanges.Add("bytes");
+                head.Headers.ETag = new EntityTagHeaderValue("\"test-version\"");
+                return Task.FromResult(head);
+            }
+
+            var range = request.Headers.Range!.Ranges.Single();
+            var start = checked((int)range.From!.Value);
+            var end = checked((int)range.To!.Value);
+            var segmentIndex = start / 512;
+            _rangeRequests[segmentIndex] = _rangeRequests.GetValueOrDefault(segmentIndex) + 1;
+            var response = new HttpResponseMessage(HttpStatusCode.PartialContent)
+            {
+                Content = new ByteArrayContent(data[start..(end + 1)])
+            };
+            response.Content.Headers.ContentRange = new ContentRangeHeaderValue(start, end, data.Length);
+            response.Headers.ETag = new EntityTagHeaderValue("\"test-version\"");
+            return Task.FromResult(response);
+        }
+    }
+
+    private sealed class InlineProgress<T>(Action<T> report) : IProgress<T>
+    {
+        public void Report(T value) => report(value);
     }
 }

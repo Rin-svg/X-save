@@ -6,4 +6,8 @@ public interface IDownloadService
         DownloadRequest request,
         IProgress<DownloadProgress>? progress = null,
         CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<DownloadRequest>> GetResumableDownloadsAsync(
+        string destinationDirectory,
+        CancellationToken cancellationToken = default);
 }

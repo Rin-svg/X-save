@@ -1,6 +1,6 @@
 namespace HyperFetch.Core.Torrents;
 
-public sealed record TorrentFileSnapshot(string Path, long Length, double Progress);
+public sealed record TorrentFileSnapshot(string Path, long Length, double Progress, bool IsSelected);
 
 public sealed record TorrentPeerSnapshot(
     string Address,
