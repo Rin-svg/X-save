@@ -8,7 +8,13 @@ public sealed class TorrentPathValidatorTests
     [InlineData("../evil.txt")]
     [InlineData("folder/../../evil.txt")]
     [InlineData(@"C:\evil.txt")]
+    [InlineData(@"C:evil.txt")]
     [InlineData(@"\evil.txt")]
+    [InlineData(@"folder\..\..\evil.txt")]
+    [InlineData("folder/file.txt:stream")]
+    [InlineData("folder/trailing.")]
+    [InlineData("folder/CON.txt")]
+    [InlineData("folder/report?.txt")]
     public void ValidateFilePaths_HostilePath_Throws(string hostilePath)
     {
         Assert.Throws<ArgumentException>(
@@ -23,5 +29,20 @@ public sealed class TorrentPathValidatorTests
             "documentation/readme.txt",
             "images/cover.png"
         ]);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(16777217)]
+    public void ValidateTorrentFileSize_InvalidSize_Throws(long length)
+    {
+        Assert.Throws<ArgumentException>(() => TorrentPathValidator.ValidateTorrentFileSize(length));
+    }
+
+    [Fact]
+    public void ValidateTorrentFileSize_AtMaximum_IsAccepted()
+    {
+        TorrentPathValidator.ValidateTorrentFileSize(TorrentPathValidator.MaximumTorrentFileSizeBytes);
     }
 }

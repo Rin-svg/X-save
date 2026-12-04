@@ -147,7 +147,7 @@ Par conséquent :
 | Jalon | Contenu | Taille | Statut |
 |---|---|---|---|
 | **J1** | Socle + gestionnaire de téléchargements (clone IDM) + benchmark | XL | 🟡 En cours |
-| **J2** | Client BitTorrent (clone uTorrent) | L | 🟡 En cours |
+| **J2** | Client BitTorrent (clone uTorrent) | L | 🟡 En cours — environ 50 % |
 | **J3** | YouTube : vidéos et playlists → MP3 | L | ⬜ À faire |
 | **J4** | Catalogue de repacks (sources externes) | M | ⬜ À faire |
 | **J5** | Fonctionnalités complémentaires + finalisation | L | ⬜ À faire |
@@ -193,6 +193,8 @@ Par conséquent :
 - [ ] Un lien magnet obtient ses métadonnées puis télécharge.
 - [ ] Redémarrage de l'application : les torrents reprennent là où ils étaient.
 - [ ] Un `.torrent` malveillant (chemins `../`, taille démesurée) est **refusé** avec un message clair, et un test le prouve.
+
+**Avancement J2 (environ 50 %) :** moteur MonoTorrent intégré ; ouverture `.torrent`/magnet, pause/reprise/arrêt/suppression, re-vérification, choix des fichiers, restauration de la bibliothèque au redémarrage et validation des métadonnées/chemins hostiles sont présents. Il reste à valider un téléchargement légal de bout en bout, le vrai parcours magnet avec acquisition des métadonnées, ainsi que l'état détaillé des pairs et les réglages DHT/PEX.
 
 ### Jalon 3 — YouTube : vidéos et playlists → MP3
 
