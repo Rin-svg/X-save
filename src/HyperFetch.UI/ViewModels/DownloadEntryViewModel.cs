@@ -34,6 +34,12 @@ public partial class DownloadEntryViewModel(DownloadRequest request) : Observabl
     [ObservableProperty]
     private string speed = "0 o/s";
 
+    [ObservableProperty]
+    private string connectionMode = "En attente";
+
+    [ObservableProperty]
+    private string remainingTime = "—";
+
     private readonly Queue<(long Timestamp, long Bytes)> _speedSamples = [];
 
     partial void OnBytesReceivedChanged(long value) => OnPropertyChanged(nameof(Size));
@@ -48,6 +54,11 @@ public partial class DownloadEntryViewModel(DownloadRequest request) : Observabl
     {
         BytesReceived = progress.BytesReceived;
         TotalBytes = progress.TotalBytes;
+        ConnectionMode = progress.UsedSingleConnectionFallback
+            ? "Connexion unique — plages indisponibles"
+            : progress.IsSegmented
+                ? $"{progress.ActiveConnections} connexions"
+                : "Connexion unique";
         ProgressPercent = progress.TotalBytes is > 0
             ? Math.Clamp((double)progress.BytesReceived / progress.TotalBytes.Value * 100, 0, 100)
             : 0;
@@ -65,10 +76,22 @@ public partial class DownloadEntryViewModel(DownloadRequest request) : Observabl
             var elapsedSeconds = Stopwatch.GetElapsedTime(first.Timestamp, timestamp).TotalSeconds;
             if (elapsedSeconds > 0)
             {
-                Speed = $"{FormatBytes((long)((progress.BytesReceived - first.Bytes) / elapsedSeconds))}/s";
+                var bytesPerSecond = (progress.BytesReceived - first.Bytes) / elapsedSeconds;
+                Speed = $"{FormatBytes((long)bytesPerSecond)}/s";
+                RemainingTime = progress.TotalBytes is > 0 && bytesPerSecond > 0
+                    ? FormatDuration(TimeSpan.FromSeconds(
+                        (progress.TotalBytes.Value - progress.BytesReceived) / bytesPerSecond))
+                    : "—";
             }
         }
     }
+
+    private static string FormatDuration(TimeSpan duration) =>
+        duration.TotalDays >= 1
+            ? $"{(int)duration.TotalDays} j {duration.Hours:D2}:{duration.Minutes:D2}"
+            : duration.TotalHours >= 1
+                ? $"{(int)duration.TotalHours:D2}:{duration.Minutes:D2}:{duration.Seconds:D2}"
+                : $"{duration.Minutes:D2}:{duration.Seconds:D2}";
 
     private static string FormatBytes(long bytes)
     {

@@ -45,4 +45,18 @@ public sealed class TorrentPathValidatorTests
     {
         TorrentPathValidator.ValidateTorrentFileSize(TorrentPathValidator.MaximumTorrentFileSizeBytes);
     }
+
+    [Fact]
+    public void ValidateContentSize_AboveMaximum_IsRejected()
+    {
+        Assert.Throws<ArgumentException>(() =>
+            TorrentPathValidator.ValidateContentSize([TorrentPathValidator.MaximumTorrentContentSizeBytes + 1]));
+    }
+
+    [Fact]
+    public void ValidateContentSize_Overflow_IsRejected()
+    {
+        Assert.Throws<ArgumentException>(() =>
+            TorrentPathValidator.ValidateContentSize([long.MaxValue, 1]));
+    }
 }

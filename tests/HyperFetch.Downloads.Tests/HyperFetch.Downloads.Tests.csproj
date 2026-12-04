@@ -20,6 +20,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\HyperFetch.Downloads\HyperFetch.Downloads.csproj" />
+    <ProjectReference Include="..\HyperFetch.CrashHarness\HyperFetch.CrashHarness.csproj"
+                      ReferenceOutputAssembly="false" />
   </ItemGroup>
 
 </Project>

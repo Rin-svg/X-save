@@ -3,6 +3,7 @@ namespace HyperFetch.Core.Torrents;
 public interface ITorrentService : IAsyncDisposable
 {
     IReadOnlyList<TorrentSnapshot> GetTorrents();
+    void ConfigureNetworkOptions(TorrentNetworkOptions options);
     Task RestoreAsync(CancellationToken cancellationToken = default);
     Task<TorrentSnapshot> OpenTorrentAsync(string torrentPath, string destinationDirectory, CancellationToken cancellationToken = default);
     Task<TorrentSnapshot> OpenMagnetAsync(string magnetUri, string destinationDirectory, CancellationToken cancellationToken = default);

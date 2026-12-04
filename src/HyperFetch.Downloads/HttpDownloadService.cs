@@ -39,7 +39,8 @@ public sealed class HttpDownloadService : IDownloadService
 
         var metadata = await ProbeAsync(request.Source, cancellationToken).ConfigureAwait(false);
         var fileName = SanitizeFileName(request.FileName ?? metadata.FileName ?? GetFileName(request.Source));
-        if (metadata.SupportsRanges && metadata.ContentLength is > 0)
+        if (metadata.SupportsRanges &&
+            metadata.ContentLength >= _options.MinimumSegmentedSizeBytes)
         {
             return await DownloadWithRangesAsync(
                 request,
@@ -54,7 +55,8 @@ public sealed class HttpDownloadService : IDownloadService
             request.DestinationDirectory,
             fileName,
             progress,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken,
+            usedSingleConnectionFallback: !metadata.SupportsRanges).ConfigureAwait(false);
     }
 
     public async Task<IReadOnlyList<DownloadRequest>> GetResumableDownloadsAsync(
@@ -96,6 +98,49 @@ public sealed class HttpDownloadService : IDownloadService
         return requests;
     }
 
+    public async Task DiscardPartialDownloadAsync(
+        DownloadRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        request.Validate();
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var directory = Path.GetFullPath(request.DestinationDirectory);
+        if (!Directory.Exists(directory))
+        {
+            return;
+        }
+
+        var sourceKey = GetSourceKey(request.Source);
+        var partialPaths = Directory.EnumerateFiles(directory, $"*.{sourceKey}.part")
+            .Concat(Directory.EnumerateFiles(directory, $"*.{sourceKey}.part.json")
+                .Select(statePath => statePath[..^".json".Length]))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        foreach (var partialPath in partialPaths)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var gate = _downloadLocks.GetOrAdd(partialPath, static _ => new SemaphoreSlim(1, 1));
+            await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                foreach (var path in new[] { partialPath, partialPath + ".json", partialPath + ".json.tmp" })
+                {
+                    if (File.Exists(path))
+                    {
+                        File.Delete(path);
+                    }
+                }
+            }
+            finally
+            {
+                gate.Release();
+            }
+        }
+    }
+
     private static bool MatchesValidator(string validator, HttpResponseMessage response)
     {
         if (EntityTagHeaderValue.TryParse(validator, out _))
@@ -115,7 +160,7 @@ public sealed class HttpDownloadService : IDownloadService
         IProgress<DownloadProgress>? progress,
         CancellationToken cancellationToken)
     {
-        var sourceKey = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(request.Source.AbsoluteUri)))[..16];
+        var sourceKey = GetSourceKey(request.Source);
         var directory = Path.GetFullPath(request.DestinationDirectory);
         var partialPath = Path.Combine(directory, $".{fileName}.{sourceKey}.part");
         var statePath = partialPath + ".json";
@@ -192,7 +237,8 @@ public sealed class HttpDownloadService : IDownloadService
                     directory,
                     fileName,
                     progress,
-                    cancellationToken).ConfigureAwait(false);
+                    cancellationToken,
+                    usedSingleConnectionFallback: true).ConfigureAwait(false);
             }
 
             return CompleteDownload(partialPath, statePath, directory, fileName, totalBytes);
@@ -385,7 +431,8 @@ public sealed class HttpDownloadService : IDownloadService
         string directory,
         string fileName,
         IProgress<DownloadProgress>? progress,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool usedSingleConnectionFallback = false)
     {
         var partialPath = Path.Combine(directory, $".{fileName}.{Guid.NewGuid():N}.part");
 
@@ -425,7 +472,8 @@ public sealed class HttpDownloadService : IDownloadService
                         bytesReceived,
                         totalBytes,
                         ActiveConnections: 1,
-                        IsSegmented: false));
+                        IsSegmented: false,
+                        usedSingleConnectionFallback));
                 }
 
                 if (totalBytes is not null && bytesReceived != totalBytes)
@@ -437,7 +485,8 @@ public sealed class HttpDownloadService : IDownloadService
                 output.Flush(flushToDisk: true);
             }
 
-            return CompleteDownload(partialPath, null, directory, fileName, bytesReceived);
+            var result = CompleteDownload(partialPath, null, directory, fileName, bytesReceived);
+            return result with { UsedSingleConnectionFallback = usedSingleConnectionFallback };
         }
         catch
         {
@@ -606,6 +655,9 @@ public sealed class HttpDownloadService : IDownloadService
         var lastSegment = escapedPath.Split('/', StringSplitOptions.RemoveEmptyEntries).LastOrDefault();
         return string.IsNullOrWhiteSpace(lastSegment) ? "download" : lastSegment;
     }
+
+    private static string GetSourceKey(Uri source) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(source.AbsoluteUri)))[..16];
 
     private static string SanitizeFileName(string fileName)
     {

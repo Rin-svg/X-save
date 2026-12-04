@@ -22,3 +22,24 @@ dotnet run --project tools/HyperFetch.Bench -c Release -- --size-mib 1024 --limi
 ```
 
 Le programme affiche la médiane des durées et le SHA-256 par configuration. Pour comparer à IDM, effectuer des runs alternés sur le même fichier, le même disque et la même machine; consigner la configuration IDM et publier la médiane de plusieurs runs. Aucune comparaison IDM n'a encore été mesurée.
+
+## Vérifications de reprise et d'interface (J1)
+
+Les tests automatisés couvrent aussi :
+
+- interruption réseau puis reprise avec un nouveau service, en vérifiant que le segment déjà validé n'est pas redemandé ;
+- arrêt forcé d'un processus enfant après validation durable d'un segment, puis reprise par un nouveau processus client sans télécharger ce segment une seconde fois ;
+- repli mono-connexion et indication explicite lorsque le serveur ne prend pas en charge les plages ;
+- liste WPF de 1 000 téléchargements avec recyclage des lignes et virtualisation mesurée.
+
+Lancer les tests sur Windows avec :
+
+```powershell
+dotnet test HyperFetch.slnx --configuration Release
+```
+
+Les tests marqués `Category=Network` contactent un pair torrent public et peuvent durer jusqu'à 30 minutes. Ils sont exclus de la CI et s'exécutent séparément avec :
+
+```powershell
+dotnet test tests/HyperFetch.Torrents.Tests/HyperFetch.Torrents.Tests.csproj --configuration Release --filter "Category=Network"
+```

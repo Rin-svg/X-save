@@ -15,9 +15,14 @@ public sealed record TorrentSnapshot(
     double Progress,
     long DownloadRate,
     long UploadRate,
+    long DownloadedBytes,
+    long UploadedBytes,
     long Size,
     string DestinationDirectory,
     IReadOnlyList<TorrentFileSnapshot> Files,
     IReadOnlyList<TorrentPeerSnapshot> Peers,
     int SeedCount,
-    int LeecherCount);
+    int LeecherCount)
+{
+    public double Ratio => DownloadedBytes == 0 ? 0 : (double)UploadedBytes / DownloadedBytes;
+}

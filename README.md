@@ -4,7 +4,7 @@
 
 Application de bureau **Windows** en **C# / .NET 10** qui regroupe, dans une seule interface, un gestionnaire de téléchargements segmenté (type IDM), un client BitTorrent (type uTorrent), un module YouTube / playlists → MP3 et un catalogue de repacks, avec des fonctionnalités complémentaires (historique, limitation de débit, planification, notifications).
 
-> **Statut actuel : jalon 1 en cours.** Le socle de la solution, un moteur HTTP segmenté avec repli mono-connexion, la reprise des plages terminées, une file d'attente, une interface WPF minimale et un benchmark local avec vérification SHA-256 sont en place. La reprise après fermeture brutale, les tests d'interface et les autres critères restants sont encore à valider.
+> **Statut actuel : jalon 1 terminé; jalon 2 en cours.** Le moteur HTTP segmenté, la reprise après interruption, l'interface WPF virtualisée, les paramètres persistants et le benchmark local sont vérifiés. Le client BitTorrent est en cours de validation.
 
 ## Sommaire
 
@@ -146,7 +146,7 @@ Par conséquent :
 
 | Jalon | Contenu | Taille | Statut |
 |---|---|---|---|
-| **J1** | Socle + gestionnaire de téléchargements (clone IDM) + benchmark | XL | 🟡 En cours |
+| **J1** | Socle + gestionnaire de téléchargements (clone IDM) + benchmark | XL | ✅ Terminé |
 | **J2** | Client BitTorrent (clone uTorrent) | L | 🟡 En cours — environ 50 % |
 | **J3** | YouTube : vidéos et playlists → MP3 | L | ⬜ À faire |
 | **J4** | Catalogue de repacks (sources externes) | M | ⬜ À faire |
@@ -160,9 +160,9 @@ Par conséquent :
 
 **Livrables**
 
-- Solution, `Directory.Build.props`, `.editorconfig`, intégration continue GitHub Actions, composition root (`Host`), journalisation, **filets d'exceptions globaux**, paramètres de base (`settings.json` : dossier de destination, nombre de connexions).
+- Solution, `Directory.Build.props`, `.editorconfig`, intégration continue GitHub Actions, composition root (`Host`), journalisation, **filets d'exceptions globaux**, paramètres persistants (`%APPDATA%\HyperFetch\settings.json` : dossier de destination, téléchargements simultanés, connexions, DHT/PEX).
 - `HyperFetch.Downloads` : sondage du serveur, segmentation dynamique, écriture positionnelle, reprise après pause / coupure / crash, **file d'attente** (N téléchargements simultanés), progression et vitesse (moyenne glissante), annulation, gestion des noms en double, validation d'URL et de nom de fichier.
-- Interface : fenêtre principale (liste virtualisée), barre d'outils (Ajouter, Pause, Reprendre, Supprimer), panneau de détails (segments, vitesse, temps restant), dialogue « Nouveau téléchargement », glisser-déposer d'une URL.
+- Interface : fenêtre principale (liste virtualisée), barre d'outils (Ajouter, Pause, Reprendre, Supprimer), panneau de détails (mode de connexion, vitesse, temps restant), saisie rapide et glisser-déposer d'une URL HTTP(S).
 - `tools/HyperFetch.Bench` + `docs/benchmark.md`.
 
 **Paquets / outils :** `CommunityToolkit.Mvvm`, `Microsoft.Extensions.Hosting`, `Serilog` (+ sinks), `xUnit`. Serveur de test : Kestrel (inclus dans le framework).
@@ -170,9 +170,9 @@ Par conséquent :
 **Critères d'acceptation**
 
 - [x] Un fichier de 1 Go (serveur local) est téléchargé et son SHA-256 est identique à la référence (voir [docs/benchmark.md](docs/benchmark.md)).
-- [ ] Coupure réseau simulée et fermeture brutale de l'application : reprise **sans re-télécharger** les plages déjà reçues.
-- [ ] Serveur sans `Range` : repli mono-connexion, message clair.
-- [ ] Liste de 1 000 éléments : interface fluide (virtualisation active).
+- [x] Coupure réseau simulée et fermeture brutale du processus : reprise **sans re-télécharger** les plages déjà reçues (tests moteur et processus enfant).
+- [x] Serveur sans `Range` : repli mono-connexion annoncé dans le statut et le détail du transfert.
+- [x] Liste de 1 000 éléments : virtualisation WPF active et recyclage des lignes vérifiés par un test d'interface Windows.
 - [x] Benchmark exécutable par n'importe quel membre de l'équipe, résultats publiés avec leurs conditions (voir [docs/benchmark.md](docs/benchmark.md)).
 
 ### Jalon 2 — Client BitTorrent (clone uTorrent)
@@ -307,7 +307,7 @@ dotnet test HyperFetch.slnx
 dotnet run --project src/HyperFetch.UI
 ```
 
-Le jalon 1 est en cours : le moteur utilise des plages HTTP parallèles lorsque le serveur les prend en charge, journalise les plages terminées pour les reprendre et retombe en connexion unique si le serveur ignore `Range`. Le benchmark local et ses résultats sont décrits dans [docs/benchmark.md](docs/benchmark.md). Les critères non cochés restent à valider.
+Le jalon 1 est terminé : le moteur utilise des plages HTTP parallèles lorsque le serveur les prend en charge, journalise les plages terminées pour les reprendre après une coupure ou un arrêt brutal, et retombe en connexion unique si le serveur ignore `Range`. Les paramètres sont enregistrés dans `%APPDATA%\HyperFetch\settings.json`. Les tests du moteur, de la reprise après arrêt de processus et de la virtualisation WPF sur 1 000 éléments sont inclus dans la solution. Le benchmark local et ses résultats sont décrits dans [docs/benchmark.md](docs/benchmark.md).
 
 **Benchmark (J1) :**
 

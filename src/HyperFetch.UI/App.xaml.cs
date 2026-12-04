@@ -1,7 +1,9 @@
 using System.IO;
 using System.Net.Http;
 using System.Net;
+using System.Text.Json;
 using System.Windows;
+using System.Windows.Threading;
 using HyperFetch.Core.Downloads;
 using HyperFetch.Core.Torrents;
 using HyperFetch.Downloads;
@@ -9,6 +11,7 @@ using HyperFetch.Torrents;
 using HyperFetch.UI.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
 namespace HyperFetch.UI;
 
@@ -19,11 +22,32 @@ public partial class App : Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        DispatcherUnhandledException += OnDispatcherUnhandledException;
+        AppDomain.CurrentDomain.UnhandledException += OnUnhandledException;
+        TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
+
+        UserSettings settings;
+        try
+        {
+            settings = UserSettings.Load();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                           JsonException or ArgumentException)
+        {
+            MessageBox.Show(
+                $"Les paramètres HyperFetch sont invalides : {exception.Message}",
+                "HyperFetch — erreur de configuration",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+            Shutdown(-1);
+            return;
+        }
 
         _host = Host.CreateDefaultBuilder()
             .ConfigureServices(services =>
             {
-                services.AddSingleton(new HttpDownloadOptions());
+                services.AddSingleton(settings);
+                services.AddSingleton(settings.CreateDownloadOptions());
                 services.AddSingleton(new SocketsHttpHandler
                 {
                     ConnectTimeout = TimeSpan.FromSeconds(15),
@@ -38,7 +62,11 @@ public partial class App : Application
                     Timeout = TimeSpan.FromMinutes(2)
                 });
                 services.AddSingleton<IDownloadService, HttpDownloadService>();
-                services.AddSingleton<ITorrentService, MonoTorrentService>();
+                services.AddSingleton<ITorrentService>(serviceProvider =>
+                    new MonoTorrentService(
+                        networkOptions: serviceProvider
+                            .GetRequiredService<UserSettings>()
+                            .CreateTorrentNetworkOptions()));
                 services.AddTransient<MainViewModel>();
             })
             .Build();
@@ -53,11 +81,38 @@ public partial class App : Application
         window.Show();
         var viewModel = (MainViewModel)window.DataContext;
         await viewModel.RestoreResumableDownloadsAsync(
-            Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-                "Downloads",
-                "HyperFetch"));
+            settings.DownloadDirectory);
         await viewModel.RestoreTorrentsAsync();
+    }
+
+    private void OnDispatcherUnhandledException(
+        object sender,
+        DispatcherUnhandledExceptionEventArgs e)
+    {
+        _host?.Services.GetService<ILogger<App>>()?.LogError(e.Exception, "Unhandled UI exception");
+        MessageBox.Show(
+            $"Une erreur inattendue s'est produite : {e.Exception.Message}",
+            "HyperFetch — erreur",
+            MessageBoxButton.OK,
+            MessageBoxImage.Error);
+        e.Handled = true;
+    }
+
+    private void OnUnhandledException(object sender, UnhandledExceptionEventArgs e)
+    {
+        if (e.ExceptionObject is Exception exception)
+        {
+            _host?.Services.GetService<ILogger<App>>()?.LogCritical(
+                exception,
+                "Unhandled exception; process termination requested: {IsTerminating}",
+                e.IsTerminating);
+        }
+    }
+
+    private void OnUnobservedTaskException(object? sender, UnobservedTaskExceptionEventArgs e)
+    {
+        _host?.Services.GetService<ILogger<App>>()?.LogError(e.Exception, "Unobserved task exception");
+        e.SetObserved();
     }
 
     protected override async void OnExit(ExitEventArgs e)

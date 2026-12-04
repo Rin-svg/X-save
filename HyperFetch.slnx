@@ -8,9 +8,11 @@
     <Project Path="src/HyperFetch.ViewModels/HyperFetch.ViewModels.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/HyperFetch.CrashHarness/HyperFetch.CrashHarness.csproj" />
     <Project Path="tests/HyperFetch.Core.Tests/HyperFetch.Core.Tests.csproj" />
     <Project Path="tests/HyperFetch.Downloads.Tests/HyperFetch.Downloads.Tests.csproj" />
     <Project Path="tests/HyperFetch.Torrents.Tests/HyperFetch.Torrents.Tests.csproj" />
+    <Project Path="tests/HyperFetch.UI.Tests/HyperFetch.UI.Tests.csproj" />
   </Folder>
   <Folder Name="/tools/">
     <Project Path="tools/HyperFetch.Bench/HyperFetch.Bench.csproj" />

@@ -57,7 +57,9 @@
         </Storyboard>
     </Window.Resources>
 
-    <Grid>
+    <Grid AllowDrop="True"
+          PreviewDragOver="OnPreviewDragOver"
+          Drop="OnDrop">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="226" />
             <ColumnDefinition Width="*" />
@@ -309,6 +311,7 @@
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
                                 </Grid.RowDefinitions>
                                 <DockPanel Grid.Row="0" Margin="3,0,3,10">
                                     <TextBlock Text="TÉLÉCHARGEMENTS"
@@ -320,12 +323,35 @@
                                             Padding="11,7"
                                             Command="{Binding ResumeDownloadsCommand}"
                                             Content="Reprendre en pause" />
+                                    <Button DockPanel.Dock="Right"
+                                            Style="{StaticResource ActionButton}"
+                                            Padding="11,7" Margin="0,0,7,0"
+                                            Command="{Binding PauseSelectedDownloadCommand}"
+                                            Content="Pause sélection" />
+                                    <Button DockPanel.Dock="Right"
+                                            Style="{StaticResource ActionButton}"
+                                            Padding="11,7" Margin="0,0,7,0"
+                                            Command="{Binding ResumeSelectedDownloadCommand}"
+                                            Content="Reprendre sélection" />
+                                    <Button DockPanel.Dock="Right"
+                                            Style="{StaticResource ActionButton}"
+                                            Padding="11,7" Margin="0,0,7,0"
+                                            Command="{Binding RemoveSelectedDownloadCommand}"
+                                            Content="Retirer" />
                                 </DockPanel>
-                                <DataGrid Grid.Row="1" ItemsSource="{Binding Downloads}"
+                                <DataGrid x:Name="DownloadGrid"
+                                          Grid.Row="1" ItemsSource="{Binding Downloads}"
+                                          SelectedItem="{Binding SelectedDownload}"
                                           AutoGenerateColumns="False"
                                           IsReadOnly="True" CanUserAddRows="False"
                                           CanUserSortColumns="True"
-                                          SelectionMode="Single">
+                                          SelectionMode="Single"
+                                          EnableRowVirtualization="True"
+                                          EnableColumnVirtualization="True"
+                                          VirtualizingPanel.IsVirtualizing="True"
+                                          VirtualizingPanel.VirtualizationMode="Recycling"
+                                          ScrollViewer.CanContentScroll="True"
+                                          VirtualizingPanel.ScrollUnit="Pixel">
                                     <DataGrid.Columns>
                                         <DataGridTextColumn Header="FICHIER"
                                                             Binding="{Binding FileName}"
@@ -350,11 +376,45 @@
                                         <DataGridTextColumn Header="VITESSE"
                                                             Binding="{Binding Speed}"
                                                             Width="1.1*" />
+                                        <DataGridTextColumn Header="CONNEXION"
+                                                            Binding="{Binding ConnectionMode}"
+                                                            Width="1.7*" />
                                         <DataGridTextColumn Header="ÉTAT"
                                                             Binding="{Binding Status}"
                                                             Width="1.1*" />
                                     </DataGrid.Columns>
                                 </DataGrid>
+                                <Border Grid.Row="2" Style="{StaticResource CardSurface}"
+                                        Padding="12,9" Margin="0,10,0,0">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding SelectedDownload.Request.Source, TargetNullValue=Aucun téléchargement sélectionné}"
+                                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                                       FontSize="10" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding SelectedDownload.FilePath}"
+                                                       Foreground="#C5C9D1" FontSize="10"
+                                                       Margin="0,4,0,0"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center"
+                                                    Margin="14,0,0,0">
+                                            <TextBlock Text="{Binding SelectedDownload.Status, TargetNullValue=État}"
+                                                       FontWeight="SemiBold" HorizontalAlignment="Right" />
+                                            <TextBlock Text="{Binding SelectedDownload.ConnectionMode, TargetNullValue=Mode de connexion}"
+                                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                                       FontSize="10" Margin="0,4,0,0"
+                                                       HorizontalAlignment="Right" />
+                                            <TextBlock Text="{Binding SelectedDownload.RemainingTime, TargetNullValue=—}"
+                                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                                       FontSize="10" Margin="0,4,0,0"
+                                                       HorizontalAlignment="Right" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
                             </Grid>
                         </Grid>
                     </TabItem>
@@ -373,6 +433,7 @@
                                     CornerRadius="13" Padding="12" Margin="0,0,0,12">
                                 <Grid>
                                     <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
                                         <RowDefinition Height="Auto" />
                                         <RowDefinition Height="Auto" />
                                     </Grid.RowDefinitions>
@@ -411,6 +472,20 @@
                                                 Command="{Binding RefreshTorrentsCommand}"
                                                 Content="Actualiser" />
                                     </Grid>
+                                    <StackPanel Grid.Row="2" Margin="2,10,0,0"
+                                                Orientation="Horizontal">
+                                        <CheckBox Content="DHT"
+                                                  IsChecked="{Binding EnableDht, UpdateSourceTrigger=PropertyChanged}"
+                                                  Foreground="{StaticResource TextPrimaryBrush}"
+                                                  Margin="0,0,18,0" />
+                                        <CheckBox Content="PEX (échange de pairs)"
+                                                  IsChecked="{Binding EnablePeerExchange, UpdateSourceTrigger=PropertyChanged}"
+                                                  Foreground="{StaticResource TextPrimaryBrush}" />
+                                        <TextBlock Text="Réglages appliqués aux nouveaux torrents"
+                                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                                   FontSize="10" VerticalAlignment="Center"
+                                                   Margin="18,0,0,0" />
+                                    </StackPanel>
                                 </Grid>
                             </Border>
 
@@ -430,14 +505,20 @@
                                                         Binding="{Binding Progress, StringFormat={}{0:0.0}%}"
                                                         Width="1.1*" />
                                     <DataGridTextColumn Header="RÉCEPTION"
-                                                        Binding="{Binding DownloadRate}"
+                                                        Binding="{Binding DownloadRate, StringFormat={}{0:N0} o/s}"
                                                         Width="1.1*" />
                                     <DataGridTextColumn Header="ENVOI"
-                                                        Binding="{Binding UploadRate}"
+                                                        Binding="{Binding UploadRate, StringFormat={}{0:N0} o/s}"
                                                         Width="1.1*" />
-                                    <DataGridTextColumn Header="PAIRS"
+                                    <DataGridTextColumn Header="RATIO"
+                                                        Binding="{Binding Ratio, StringFormat={}{0:0.00}}"
+                                                        Width="0.8*" />
+                                    <DataGridTextColumn Header="SEEDS"
                                                         Binding="{Binding SeedCount}"
                                                         Width="0.7*" />
+                                    <DataGridTextColumn Header="LEECHERS"
+                                                        Binding="{Binding LeecherCount}"
+                                                        Width="0.8*" />
                                 </DataGrid.Columns>
                             </DataGrid>
 
