@@ -27,6 +27,10 @@ public sealed record UserSettings
 
     public bool EnablePeerExchange { get; set; } = true;
 
+    public string OllamaBaseUrl { get; set; } = "http://127.0.0.1:11434";
+
+    public string OllamaModel { get; set; } = "llama3.2:1b";
+
     public static string SettingsPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
         "HyperFetch",
@@ -86,6 +90,13 @@ public sealed record UserSettings
             throw new InvalidDataException(
                 "GlobalMaxDownloadMegabytesPerSecond doit être compris entre 0 et 10000.");
         }
+
+        if (!Uri.TryCreate(OllamaBaseUrl, UriKind.Absolute, out var ollamaUri) ||
+            (ollamaUri.Scheme != Uri.UriSchemeHttp && ollamaUri.Scheme != Uri.UriSchemeHttps))
+        {
+            throw new InvalidDataException("OllamaBaseUrl doit être une adresse HTTP ou HTTPS.");
+        }
+        ArgumentException.ThrowIfNullOrWhiteSpace(OllamaModel);
 
         _ = Path.GetFullPath(DownloadDirectory);
     }

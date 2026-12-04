@@ -919,6 +919,59 @@
                         </Grid>
                     </TabItem>
 
+                    <TabItem Header="IA locale">
+                        <Grid Margin="0,14,0,0">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <Grid Grid.Row="0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="180" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox Style="{StaticResource SurfaceTextBox}"
+                                                 Text="{Binding OllamaBaseUrl, UpdateSourceTrigger=PropertyChanged}"
+                                                 ToolTip="Adresse du serveur Ollama" />
+                                        <TextBox Grid.Column="1"
+                                                 Style="{StaticResource SurfaceTextBox}"
+                                                 Margin="8,0,0,0"
+                                                 Text="{Binding OllamaModel, UpdateSourceTrigger=PropertyChanged}"
+                                                 ToolTip="Modèle Ollama" />
+                                    </Grid>
+                                    <TextBox Style="{StaticResource SurfaceTextBox}"
+                                             Text="{Binding AiPrompt, UpdateSourceTrigger=PropertyChanged}"
+                                             ToolTip="Question envoyée à Ollama"
+                                             AcceptsReturn="True"
+                                             Height="72"
+                                             TextWrapping="Wrap"
+                                             VerticalScrollBarVisibility="Auto" />
+                                </StackPanel>
+                                <Button Grid.Column="1"
+                                        Style="{StaticResource PrimaryButton}"
+                                        Command="{Binding AskLocalAiCommand}"
+                                        Margin="10,0,0,0"
+                                        VerticalAlignment="Top"
+                                        Content="Envoyer à Ollama" />
+                            </Grid>
+                            <Border Grid.Row="1"
+                                    Style="{StaticResource CardSurface}"
+                                    Margin="0,14,0,0"
+                                    Padding="14">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                    <TextBlock Text="{Binding AiResponse}"
+                                               TextWrapping="Wrap"
+                                               FontSize="12" />
+                                </ScrollViewer>
+                            </Border>
+                        </Grid>
+                    </TabItem>
                     <TabItem Header="Historique">
                         <Grid Margin="0,14,0,0">
                             <Grid.RowDefinitions>

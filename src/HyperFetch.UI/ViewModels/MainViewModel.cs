@@ -9,6 +9,7 @@ using System.Threading.Channels;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using HyperFetch.Core.Downloads;
+using HyperFetch.Core.AI;
 using HyperFetch.Core.Catalog;
 using HyperFetch.Core.Torrents;
 using HyperFetch.Downloads;
@@ -29,6 +30,7 @@ public partial class MainViewModel : ObservableObject
     private readonly MediaDownloadViewModel _mediaDownload;
     private readonly HttpClient _httpClient;
     private readonly HttpDownloadOptions _httpDownloadOptions;
+    private readonly ILocalAiService _localAi;
     private readonly DownloadScheduler _downloadScheduler;
     private readonly ILogger<MainViewModel> _logger;
     private readonly Dispatcher _dispatcher;
@@ -46,6 +48,7 @@ public partial class MainViewModel : ObservableObject
         MediaDownloadViewModel mediaDownload,
         HttpClient httpClient,
         HttpDownloadOptions options,
+        ILocalAiService localAi,
         UserSettings settings,
         ILogger<MainViewModel> logger,
         ILoggerFactory loggerFactory)
@@ -56,8 +59,11 @@ public partial class MainViewModel : ObservableObject
         _mediaDownload = mediaDownload;
         _httpClient = httpClient;
         _httpDownloadOptions = options;
+        _localAi = localAi;
         _logger = logger;
         Settings = settings;
+        ollamaBaseUrl = settings.OllamaBaseUrl;
+        ollamaModel = settings.OllamaModel;
         Catalog = new CatalogViewModel(catalogSources, loggerFactory.CreateLogger<CatalogViewModel>(), OpenCatalogLinkAsync);
         enableDht = settings.EnableDht;
         enablePeerExchange = settings.EnablePeerExchange;
@@ -453,6 +459,84 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     private string status = "Prêt.";
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AskLocalAiCommand))]
+    private string aiPrompt = string.Empty;
+
+    [ObservableProperty]
+    private string aiResponse = string.Empty;
+
+    [ObservableProperty]
+    private string ollamaBaseUrl;
+
+    [ObservableProperty]
+    private string ollamaModel;
+
+    [ObservableProperty]
+    private bool isLocalAiBusy;
+
+    [RelayCommand]
+    private async Task AskLocalAiAsync(CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(AiPrompt))
+        {
+            Status = "Saisissez une question pour l’IA locale.";
+            return;
+        }
+
+        IsLocalAiBusy = true;
+        AiResponse = string.Empty;
+        try
+        {
+            AiResponse = await _localAi.CompleteAsync(
+                AiPrompt,
+                "Tu es l’assistant local de HyperFetch. Réponds en français, avec des instructions concises et sûres.",
+                cancellationToken).ConfigureAwait(false);
+            Status = "Réponse reçue depuis Ollama.";
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            Status = "Requête Ollama annulée.";
+        }
+        catch (Exception exception) when (exception is HttpRequestException or InvalidDataException)
+        {
+            AiResponse = $"Impossible de joindre Ollama : {exception.Message}";
+            Status = "L’IA locale n’est pas disponible.";
+            _logger.LogWarning(exception, "Local Ollama request failed");
+        }
+        finally
+        {
+            IsLocalAiBusy = false;
+        }
+    }
+
+    partial void OnOllamaBaseUrlChanged(string value)
+    {
+        Settings.OllamaBaseUrl = value;
+        SaveOllamaSettings();
+    }
+
+    partial void OnOllamaModelChanged(string value)
+    {
+        Settings.OllamaModel = value;
+        SaveOllamaSettings();
+    }
+
+    private void SaveOllamaSettings()
+    {
+        try
+        {
+            Settings.Save();
+            Status = "Configuration Ollama enregistrée. Le redémarrage applique l’adresse ou le modèle.";
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                           ArgumentException or InvalidDataException)
+        {
+            Status = $"Impossible d’enregistrer Ollama : {exception.Message}";
+            _logger.LogWarning(exception, "Could not save Ollama settings");
+        }
+    }
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(OpenMagnetCommand))]

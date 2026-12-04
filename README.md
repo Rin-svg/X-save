@@ -6,6 +6,8 @@ Application de bureau **Windows** en **C# / .NET 10** qui regroupe, dans une seu
 
 > **Statut actuel : J1 et J2 terminés ; J3 en cours (environ 90 %), J4 en cours (environ 50 %) et J5 commencé.** Les critères du moteur HTTP, de la reprise et de la virtualisation du J1 sont vérifiés. Le client BitTorrent est validé par des tests locaux et un téléchargement légal de bout en bout. L'écran média J3 est intégré et son parcours vidéo a été validé avec un film libre et FFmpeg ; les parcours REST et HTML du catalogue sont implémentés.
 
+> **IA locale :** Ollama est intégrable depuis l’onglet « IA locale » avec `llama3.2:1b` par défaut.
+
 ## Sommaire
 
 1. [Vision et périmètre](#1-vision-et-périmètre)
