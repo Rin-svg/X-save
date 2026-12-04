@@ -459,6 +459,9 @@ public partial class MainViewModel : ObservableObject
     private string url = string.Empty;
 
     [ObservableProperty]
+    private int selectedTabIndex;
+
+    [ObservableProperty]
     private string status = "Prêt.";
 
     [ObservableProperty]
@@ -764,23 +767,7 @@ public partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand(CanExecute = nameof(CanAddDownload))]
-    private void AddDownload()
-    {
-        if (!Uri.TryCreate(Url, UriKind.Absolute, out var source))
-        {
-            Status = "Saisissez une URL HTTP ou HTTPS valide.";
-            return;
-        }
-
-        try
-        {
-            EnqueueHttpDownload(source);
-        }
-        catch (ArgumentException exception)
-        {
-            Status = $"URL ou destination invalide : {exception.Message}";
-        }
-    }
+    private Task AddDownloadAsync() => AddDownloadFromUrlAsync(Url);
 
 
 
@@ -800,6 +787,8 @@ public partial class MainViewModel : ObservableObject
             {
                 case RoutedKind.Media:
                     MediaDownload.MediaUrl = rawUrl.Trim();
+                    SelectedTabIndex = 1;
+                    Url = string.Empty;
                     await MediaDownload.LoadVideoCommand.ExecuteAsync(null);
                     Status = "Lien YouTube / média détecté → onglet YouTube / Média";
                     return;

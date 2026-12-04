@@ -374,7 +374,8 @@
 
             <Border Grid.Row="2" Style="{StaticResource CardSurface}"
                     Padding="18,14,18,18">
-                <TabControl x:Name="MainTabs">
+                <TabControl x:Name="MainTabs"
+                            SelectedIndex="{Binding SelectedTabIndex}">
                     <TabItem Header="Transferts HTTP">
                         <Grid Margin="0,14,0,0">
                             <Grid.RowDefinitions>

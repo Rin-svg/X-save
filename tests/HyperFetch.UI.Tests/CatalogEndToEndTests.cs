@@ -21,6 +21,35 @@ namespace HyperFetch.UI.Tests;
 public sealed class CatalogEndToEndTests
 {
     [Fact]
+    public async Task MainViewModel_AddDownloadCommandRoutesYoutubeLinksToMediaTab()
+    {
+        using var httpClient = new HttpClient();
+        var viewModel = CreateMainViewModel(
+            [new RssAtomCatalogSource(httpClient)],
+            new RecordingTorrentService(),
+            httpClient,
+            new AvailableMediaCatalog());
+
+        try
+        {
+            viewModel.Url = "https://youtu.be/5dRZdyCwlcQ?si=7vXsZQl4RvTs2JXi";
+            await viewModel.AddDownloadCommand.ExecuteAsync(null);
+
+            Assert.Empty(viewModel.Downloads);
+            Assert.Equal(1, viewModel.SelectedTabIndex);
+            Assert.Equal(
+                "https://youtu.be/5dRZdyCwlcQ?si=7vXsZQl4RvTs2JXi",
+                viewModel.MediaDownload.MediaUrl);
+            Assert.Empty(viewModel.Url);
+            Assert.Equal("Test video", viewModel.MediaDownload.CurrentVideo?.Title);
+        }
+        finally
+        {
+            await viewModel.StopAsync();
+        }
+    }
+
+    [Fact]
     public async Task MainViewModel_LoadsLocalRssAndRoutesHttpAndMagnetLinks()
     {
         const string feed = """
@@ -166,14 +195,15 @@ public sealed class CatalogEndToEndTests
     private static MainViewModel CreateMainViewModel(
         IEnumerable<ICatalogSource> sources,
         ITorrentService torrentService,
-        HttpClient httpClient)
+        HttpClient httpClient,
+        IMediaCatalog? mediaCatalog = null)
     {
         var settings = new UserSettings
         {
             DownloadDirectory = Path.Combine(Path.GetTempPath(), $"HyperFetch.Tests.{Guid.NewGuid():N}")
         };
         var mediaDownload = new MediaDownloadViewModel(
-            new UnusedMediaCatalog(),
+            mediaCatalog ?? new UnusedMediaCatalog(),
             new UnusedDownloadService(),
             new UnusedVideoStreamProvider(),
             new UnusedAudioStreamProvider(),
@@ -361,6 +391,40 @@ public sealed class CatalogEndToEndTests
             MediaSource source,
             CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
+
+        public async IAsyncEnumerable<MediaItem> GetPlaylistVideosAsync(
+            MediaSource source,
+            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)
+        {
+            await Task.CompletedTask;
+            yield break;
+        }
+
+    }
+
+    private sealed class AvailableMediaCatalog : IMediaCatalog
+    {
+        public Task<MediaItem> GetVideoAsync(
+            MediaSource source,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(new MediaItem(source.Id, "Test video", "Test artist", TimeSpan.FromMinutes(1), null));
+
+        public Task<IReadOnlyList<MediaStreamOption>> GetVideoStreamsAsync(
+            MediaSource source,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<MediaStreamOption>>(
+            [
+                new MediaStreamOption(
+                    "audio",
+                    MediaStreamKind.AudioOnly,
+                    "m4a",
+                    "mp4a.40.2",
+                    128_000,
+                    1_000_000,
+                    "Audio",
+                    null,
+                    null)
+            ]);
 
         public async IAsyncEnumerable<MediaItem> GetPlaylistVideosAsync(
             MediaSource source,
