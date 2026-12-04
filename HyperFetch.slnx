@@ -1,0 +1,18 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/HyperFetch.Core/HyperFetch.Core.csproj" />
+    <Project Path="src/HyperFetch.Downloads/HyperFetch.Downloads.csproj" />
+    <Project Path="src/HyperFetch.Infrastructure/HyperFetch.Infrastructure.csproj" />
+    <Project Path="src/HyperFetch.Torrents/HyperFetch.Torrents.csproj" />
+    <Project Path="src/HyperFetch.UI/HyperFetch.UI.csproj" />
+    <Project Path="src/HyperFetch.ViewModels/HyperFetch.ViewModels.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/HyperFetch.Core.Tests/HyperFetch.Core.Tests.csproj" />
+    <Project Path="tests/HyperFetch.Downloads.Tests/HyperFetch.Downloads.Tests.csproj" />
+    <Project Path="tests/HyperFetch.Torrents.Tests/HyperFetch.Torrents.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/HyperFetch.Bench/HyperFetch.Bench.csproj" />
+  </Folder>
+</Solution>

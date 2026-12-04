@@ -1,0 +1,19 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet restore HyperFetch.slnx
+      - run: dotnet build HyperFetch.slnx --configuration Release --no-restore
+      - run: dotnet format HyperFetch.slnx --verify-no-changes --no-restore
+      - run: dotnet test HyperFetch.slnx --configuration Release --no-build

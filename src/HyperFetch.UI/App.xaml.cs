@@ -1,0 +1,66 @@
+using System.IO;
+using System.Net.Http;
+using System.Net;
+using System.Windows;
+using HyperFetch.Core.Downloads;
+using HyperFetch.Core.Torrents;
+using HyperFetch.Downloads;
+using HyperFetch.Torrents;
+using HyperFetch.UI.ViewModels;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+
+namespace HyperFetch.UI;
+
+public partial class App : Application
+{
+    private IHost? _host;
+
+    protected override async void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+
+        _host = Host.CreateDefaultBuilder()
+            .ConfigureServices(services =>
+            {
+                services.AddSingleton(new HttpDownloadOptions());
+                services.AddSingleton(new SocketsHttpHandler
+                {
+                    ConnectTimeout = TimeSpan.FromSeconds(15),
+                    PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+                    MaxConnectionsPerServer = 64,
+                    AutomaticDecompression = DecompressionMethods.None
+                });
+                services.AddSingleton(serviceProvider => new HttpClient(
+                    serviceProvider.GetRequiredService<SocketsHttpHandler>(),
+                    disposeHandler: false)
+                {
+                    Timeout = TimeSpan.FromMinutes(2)
+                });
+                services.AddSingleton<IDownloadService, HttpDownloadService>();
+                services.AddSingleton<ITorrentService, MonoTorrentService>();
+                services.AddTransient<MainViewModel>();
+            })
+            .Build();
+
+        await _host.StartAsync();
+
+        var window = new MainWindow
+        {
+            DataContext = _host.Services.GetRequiredService<MainViewModel>()
+        };
+        MainWindow = window;
+        window.Show();
+    }
+
+    protected override async void OnExit(ExitEventArgs e)
+    {
+        if (_host is not null)
+        {
+            await _host.StopAsync();
+            _host.Dispose();
+        }
+
+        base.OnExit(e);
+    }
+}
