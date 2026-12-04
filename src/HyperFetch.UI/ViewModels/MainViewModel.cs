@@ -1,5 +1,8 @@
 using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Data.Common;
+using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using System.Threading.Channels;
@@ -20,6 +23,7 @@ namespace HyperFetch.UI.ViewModels;
 public partial class MainViewModel : ObservableObject
 {
     private readonly IDownloadService _downloadService;
+    private readonly IDownloadHistoryStore _historyStore;
     private readonly ITorrentService _torrentService;
     private readonly HttpClient _httpClient;
     private readonly ILogger<MainViewModel> _logger;
@@ -32,6 +36,7 @@ public partial class MainViewModel : ObservableObject
 
     public MainViewModel(
         IDownloadService downloadService,
+        IDownloadHistoryStore historyStore,
         ITorrentService torrentService,
         IEnumerable<ICatalogSource> catalogSources,
         HttpClient httpClient,
@@ -41,6 +46,7 @@ public partial class MainViewModel : ObservableObject
         ILoggerFactory loggerFactory)
     {
         _downloadService = downloadService;
+        _historyStore = historyStore;
         _torrentService = torrentService;
         _httpClient = httpClient;
         _logger = logger;
@@ -59,6 +65,7 @@ public partial class MainViewModel : ObservableObject
     }
 
     public ObservableCollection<DownloadEntryViewModel> Downloads { get; } = [];
+    public ObservableCollection<DownloadHistoryEntry> DownloadHistory { get; } = [];
     public ObservableCollection<TorrentSnapshot> Torrents { get; } = [];
     public ObservableCollection<TorrentFileSelectionViewModel> TorrentFiles { get; } = [];
 
@@ -74,6 +81,12 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     private DownloadEntryViewModel? selectedDownload;
+
+    [ObservableProperty]
+    private DownloadHistoryEntry? selectedHistoryEntry;
+
+    [ObservableProperty]
+    private string historySearchText = string.Empty;
 
     [ObservableProperty]
     private TorrentSnapshot? selectedTorrent;
@@ -107,6 +120,69 @@ public partial class MainViewModel : ObservableObject
         {
             Status = $"Impossible de restaurer les torrents : {exception.Message}";
             _logger.LogError(exception, "Could not restore torrent library");
+        }
+    }
+
+    [RelayCommand]
+    public async Task LoadHistoryAsync()
+    {
+        try
+        {
+            var entries = await _historyStore.SearchAsync(HistorySearchText, _shutdown.Token);
+            await _dispatcher.InvokeAsync(() =>
+            {
+                DownloadHistory.Clear();
+                foreach (var entry in entries)
+                {
+                    DownloadHistory.Add(entry);
+                }
+
+                SelectedHistoryEntry = null;
+            });
+        }
+        catch (OperationCanceledException) when (_shutdown.IsCancellationRequested)
+        {
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                           InvalidOperationException or DbException)
+        {
+            Status = $"Impossible de charger l’historique : {exception.Message}";
+            _logger.LogError(exception, "Could not load download history");
+        }
+    }
+
+    [RelayCommand]
+    private void RepeatSelectedHistoryDownload()
+    {
+        if (SelectedHistoryEntry is { } entry)
+        {
+            AddDownloadFromUrl(entry.Source);
+        }
+    }
+
+    [RelayCommand]
+    private void OpenSelectedHistoryLocation()
+    {
+        if (SelectedHistoryEntry is not { } entry)
+        {
+            return;
+        }
+
+        var directory = Path.GetDirectoryName(entry.FilePath);
+        if (directory is null || !Directory.Exists(directory))
+        {
+            Status = "Le dossier du téléchargement n’existe plus.";
+            return;
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo("explorer.exe", directory) { UseShellExecute = true });
+        }
+        catch (Exception exception) when (exception is Win32Exception or InvalidOperationException)
+        {
+            Status = $"Impossible d’ouvrir le dossier : {exception.Message}";
+            _logger.LogError(exception, "Could not open download history location {Path}", directory);
         }
     }
 
@@ -705,6 +781,25 @@ public partial class MainViewModel : ObservableObject
                     ? "Terminé — plages non prises en charge (connexion unique)"
                     : "Terminé";
             });
+
+            var historyEntry = new DownloadHistoryEntry(
+                0,
+                download.Request.Source.AbsoluteUri,
+                result.FilePath,
+                result.BytesDownloaded,
+                DateTimeOffset.UtcNow);
+            try
+            {
+                await _historyStore.AddAsync(historyEntry, CancellationToken.None).ConfigureAwait(false);
+                await _dispatcher.InvokeAsync(() => DownloadHistory.Insert(0, historyEntry));
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                               InvalidOperationException or DbException)
+            {
+                await _dispatcher.InvokeAsync(() =>
+                    Status = $"Téléchargement terminé, mais l’historique n’a pas pu être enregistré : {exception.Message}");
+                _logger.LogError(exception, "Could not persist completed download {Path}", result.FilePath);
+            }
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {

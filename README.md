@@ -4,7 +4,7 @@
 
 Application de bureau **Windows** en **C# / .NET 10** qui regroupe, dans une seule interface, un gestionnaire de téléchargements segmenté (type IDM), un client BitTorrent (type uTorrent), un module YouTube / playlists → MP3 et un catalogue de repacks, avec des fonctionnalités complémentaires (historique, limitation de débit, planification, notifications).
 
-> **Statut actuel : J1 et J2 terminés ; J3 en cours (environ 75 %) et J4 en cours (premier incrément).** Les critères du moteur HTTP, de la reprise et de la virtualisation du J1 sont vérifiés. Le client BitTorrent est validé par des tests locaux et un téléchargement légal de bout en bout ; les validations manuelles et l'interface dédiée J3 restent à réaliser.
+> **Statut actuel : J1 et J2 terminés ; J3 en cours (environ 75 %), J4 en cours (environ 50 %) et J5 commencé.** Les critères du moteur HTTP, de la reprise et de la virtualisation du J1 sont vérifiés. Le client BitTorrent est validé par des tests locaux et un téléchargement légal de bout en bout ; les validations manuelles et l'interface dédiée J3 restent à réaliser.
 
 ## Sommaire
 
@@ -150,7 +150,7 @@ Par conséquent :
 | **J2** | Client BitTorrent (clone uTorrent) | L | ✅ Terminé |
 | **J3** | YouTube : vidéos et playlists → MP3 | L | 🟡 En cours — environ 75 % |
 | **J4** | Catalogue de repacks (sources externes) | M | 🟡 En cours — environ 50 % |
-| **J5** | Fonctionnalités complémentaires + finalisation | L | ⬜ À faire |
+| **J5** | Fonctionnalités complémentaires + finalisation | L | 🟡 En cours — historique HTTP |
 
 *Les jalons se suivent dans cet ordre : J2, J3 et J4 dépendent des contrats et du moteur posés au J1.*
 
@@ -248,6 +248,8 @@ Par conséquent :
 - [ ] Un téléchargement planifié démarre et s'arrête à l'heure prévue, même application réduite.
 - [ ] L'historique survit à un redémarrage et à une fermeture brutale.
 - [ ] Le script d'audit des motifs dangereux ne remonte aucune alerte non justifiée.
+
+**Avancement J5 (premier incrément) :** les téléchargements HTTP terminés sont enregistrés dans une base SQLite persistante ; l’écran Historique permet de rechercher par URL ou chemin, relancer un téléchargement et ouvrir son dossier. Des tests vérifient la recherche, l’ordre chronologique, le rejet des entrées invalides et la lecture après réouverture de la base. La limitation de débit partagée, la planification, l’historique des torrents et médias, les notifications, l’audit et la publication restent à réaliser.
 
 ---
 
