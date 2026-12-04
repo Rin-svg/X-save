@@ -4,7 +4,7 @@
 
 Application de bureau **Windows** en **C# / .NET 10** qui regroupe, dans une seule interface, un gestionnaire de téléchargements segmenté (type IDM), un client BitTorrent (type uTorrent), un module YouTube / playlists → MP3 et un catalogue de repacks, avec des fonctionnalités complémentaires (historique, limitation de débit, planification, notifications).
 
-> **Statut actuel : jalon 1 terminé; jalon 2 en cours.** Le moteur HTTP segmenté, la reprise après interruption, l'interface WPF virtualisée, les paramètres persistants et le benchmark local sont vérifiés. Le client BitTorrent est en cours de validation.
+> **Statut actuel : J1 terminé ; J2 en cours (environ 50 %) et J3 en cours (environ 75 %).** Les critères du moteur HTTP, de la reprise et de la virtualisation du J1 sont vérifiés. Le client BitTorrent et les fonctions YouTube (extraction, playlists MP3, téléchargement et fusion vidéo) sont implémentés ; les validations de bout en bout et l'interface dédiée J3 restent à réaliser.
 
 ## Sommaire
 
@@ -148,7 +148,7 @@ Par conséquent :
 |---|---|---|---|
 | **J1** | Socle + gestionnaire de téléchargements (clone IDM) + benchmark | XL | ✅ Terminé |
 | **J2** | Client BitTorrent (clone uTorrent) | L | 🟡 En cours — environ 50 % |
-| **J3** | YouTube : vidéos et playlists → MP3 | L | ⬜ À faire |
+| **J3** | YouTube : vidéos et playlists → MP3 | L | 🟡 En cours — environ 75 % |
 | **J4** | Catalogue de repacks (sources externes) | M | ⬜ À faire |
 | **J5** | Fonctionnalités complémentaires + finalisation | L | ⬜ À faire |
 
@@ -214,6 +214,8 @@ Par conséquent :
 - [ ] Une playlist de 10 titres produit 10 fichiers MP3 valides.
 - [ ] Annulation : les fichiers temporaires sont supprimés.
 - [ ] Les erreurs d'extraction produisent un message exploitable (et un journal complet), jamais un plantage.
+
+**Avancement J3 (environ 75 %) :** extraction des métadonnées et des flux YouTube, validation des URL, sélection des pistes, téléchargement via le moteur HTTP J1, conversion des playlists en MP3 avec métadonnées, téléchargement vidéo et fusion audio/vidéo par FFmpeg. Les détails et appels FFmpeg utilisent des arguments séparés ; les fichiers temporaires sont nettoyés en cas d'échec ou d'annulation. Restent l'interface dédiée et les validations manuelles avec un film libre et une playlist de test, FFmpeg installé.
 
 ### Jalon 4 — Catalogue de repacks (sources externes)
 
