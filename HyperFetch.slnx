@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/HyperFetch.Core/HyperFetch.Core.csproj" />
+    <Project Path="src/HyperFetch.Catalog/HyperFetch.Catalog.csproj" />
     <Project Path="src/HyperFetch.Downloads/HyperFetch.Downloads.csproj" />
     <Project Path="src/HyperFetch.Infrastructure/HyperFetch.Infrastructure.csproj" />
     <Project Path="src/HyperFetch.Media/HyperFetch.Media.csproj" />
@@ -11,6 +12,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/HyperFetch.CrashHarness/HyperFetch.CrashHarness.csproj" />
     <Project Path="tests/HyperFetch.Core.Tests/HyperFetch.Core.Tests.csproj" />
+    <Project Path="tests/HyperFetch.Catalog.Tests/HyperFetch.Catalog.Tests.csproj" />
     <Project Path="tests/HyperFetch.Downloads.Tests/HyperFetch.Downloads.Tests.csproj" />
     <Project Path="tests/HyperFetch.Media.Tests/HyperFetch.Media.Tests.csproj" />
     <Project Path="tests/HyperFetch.Torrents.Tests/HyperFetch.Torrents.Tests.csproj" />
