@@ -4,7 +4,7 @@
 
 Application de bureau **Windows** en **C# / .NET 10** qui regroupe, dans une seule interface, un gestionnaire de téléchargements segmenté (type IDM), un client BitTorrent (type uTorrent), un module YouTube / playlists → MP3 et un catalogue de repacks, avec des fonctionnalités complémentaires (historique, limitation de débit, planification, notifications).
 
-> **Statut actuel : jalon 1 en cours.** Le socle de la solution, un premier moteur HTTP segmenté avec repli mono-connexion, une interface WPF minimale et leurs tests sont en place. La reprise après interruption, la file d'attente, le benchmark et les autres critères du jalon restent à réaliser. Ce fichier sera mis à jour à chaque avancée.
+> **Statut actuel : jalon 1 en cours.** Le socle de la solution, un moteur HTTP segmenté avec repli mono-connexion, la reprise des plages terminées, une file d'attente, une interface WPF minimale et un benchmark local avec vérification SHA-256 sont en place. La reprise après fermeture brutale, les tests d'interface et les autres critères restants sont encore à valider.
 
 ## Sommaire
 
@@ -169,11 +169,11 @@ Par conséquent :
 
 **Critères d'acceptation**
 
-- [ ] Un fichier de 1 Go (serveur local) est téléchargé et son SHA-256 est identique à la référence.
+- [x] Un fichier de 1 Go (serveur local) est téléchargé et son SHA-256 est identique à la référence (voir [docs/benchmark.md](docs/benchmark.md)).
 - [ ] Coupure réseau simulée et fermeture brutale de l'application : reprise **sans re-télécharger** les plages déjà reçues.
 - [ ] Serveur sans `Range` : repli mono-connexion, message clair.
 - [ ] Liste de 1 000 éléments : interface fluide (virtualisation active).
-- [ ] Benchmark exécutable par n'importe quel membre de l'équipe, résultats publiés avec leurs conditions.
+- [x] Benchmark exécutable par n'importe quel membre de l'équipe, résultats publiés avec leurs conditions (voir [docs/benchmark.md](docs/benchmark.md)).
 
 ### Jalon 2 — Client BitTorrent (clone uTorrent)
 
@@ -305,7 +305,7 @@ dotnet test HyperFetch.slnx
 dotnet run --project src/HyperFetch.UI
 ```
 
-Le jalon 1 est en cours : le moteur actuel utilise des plages HTTP parallèles lorsque le serveur les prend en charge, sinon il télécharge en connexion unique. Les reprises après interruption, la file d'attente et le benchmark ne sont pas encore implémentés.
+Le jalon 1 est en cours : le moteur utilise des plages HTTP parallèles lorsque le serveur les prend en charge, journalise les plages terminées pour les reprendre et retombe en connexion unique si le serveur ignore `Range`. Le benchmark local et ses résultats sont décrits dans [docs/benchmark.md](docs/benchmark.md). Les critères non cochés restent à valider.
 
 **Benchmark (J1) :**
 
