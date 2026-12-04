@@ -1,7 +1,5 @@
 # X-Save (dépôt GitHub : Rin-svg/X-save)
 
-> *Nom de travail : à renommer librement avant la première publication.*
-
 Application de bureau **Windows** en **C# / .NET 10** qui regroupe, dans une seule interface, un gestionnaire de téléchargements segmenté (type IDM), un client BitTorrent (type uTorrent), un module YouTube / playlists → MP3 et un catalogue de repacks, avec des fonctionnalités complémentaires (historique, limitation de débit, planification, notifications).
 
 > **Statut actuel : J1 et J2 terminés ; J3 en cours (environ 90 %), J4 terminé (100 %) et J5 commencé.** Les critères du moteur HTTP, de la reprise et de la virtualisation du J1 sont vérifiés. Le client BitTorrent est validé par des tests locaux et un téléchargement légal de bout en bout. L'écran média J3 est intégré et son parcours vidéo a été validé avec un film libre et FFmpeg ; les sources génériques RSS/Atom et HTML de J4 sont intégrées et testées de bout en bout sur HTTP local.
@@ -255,7 +253,7 @@ Par conséquent :
 
 **Partage local :** ouvrez l’onglet « Partage local », choisissez les fichiers à publier, puis sélectionnez un appareil détecté et consultez ses fichiers pour en télécharger un. Les appareils doivent être sur le même réseau local et autoriser la découverte UDP (port 45873) ainsi que les connexions TCP entrantes (port choisi automatiquement). Le transfert est direct, sans chiffrement ni authentification : ne partagez que des fichiers destinés aux personnes présentes sur un réseau privé de confiance.
 
-**X-Save 1.1.0 :** la file HTTP permet de choisir une priorité (haute, normale ou basse) pour chaque téléchargement en attente ; les éléments sont lancés par priorité, en conservant l’ordre d’arrivée à priorité égale. L’onglet Paramètres centralise les dossiers, les limites de transfert, DHT/PEX et la configuration Ollama ; les réglages sont enregistrés explicitement et les options nécessitant un redémarrage sont signalées. L’onglet Médias permet aussi de charger une playlist YouTube, sélectionner ses vidéos et les convertir en MP3 au débit choisi. J3 reste en cours : les validations manuelles de playlist, d’annulation et des cas d’échec restent à compléter.
+**X-Save 2.0.0 :** partage direct de fichiers entre appareils X-Save sur le même réseau local, avec détection des pairs et téléchargement sans écraser les fichiers existants. L’extension Chromium permet d’envoyer explicitement l’URL de l’onglet actif à X-Save. Le partage local n’est ni chiffré ni authentifié : utilisez-le uniquement sur un réseau privé de confiance.
 
 ---
 

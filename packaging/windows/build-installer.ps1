@@ -50,7 +50,7 @@ if ($LASTEXITCODE -ne 0) {
     throw "Inno Setup compilation failed with exit code $LASTEXITCODE."
 }
 
-$installerPath = Join-Path $OutputDirectory 'X-Save-Setup-1.1.0.exe'
+$installerPath = Join-Path $OutputDirectory 'X-Save-Setup-2.0.0.exe'
 if (-not (Test-Path $installerPath)) {
     throw "Inno Setup did not create $installerPath."
 }

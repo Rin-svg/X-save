@@ -5,7 +5,7 @@
 [Setup]
 AppId={{A014F7F1-CF5D-4D0A-9EB5-118CD886419F}
 AppName=X-Save
-AppVersion=1.1.0
+AppVersion=2.0.0
 AppPublisher=Rin-svg
 AppPublisherURL=https://github.com/Rin-svg/X-save
 AppSupportURL=https://github.com/Rin-svg/X-save
@@ -21,7 +21,7 @@ SetupIconFile={#UiProjectDir}\Assets\X-Save.ico
 LicenseFile={#SourcePath}\licence.txt
 InfoBeforeFile={#SourcePath}\avant.txt
 InfoAfterFile={#SourcePath}\apres.txt
-OutputBaseFilename=X-Save-Setup-1.1.0
+OutputBaseFilename=X-Save-Setup-2.0.0
 Compression=lzma2
 SolidCompression=yes
 CloseApplications=yes
