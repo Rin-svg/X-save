@@ -15,6 +15,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Resource Include="Assets\X-Save.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Content Include="..\..\tools\yt-dlp\yt-dlp.exe">
       <Link>tools\yt-dlp\yt-dlp.exe</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
@@ -28,6 +32,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+    <ApplicationIcon>Assets\X-Save.ico</ApplicationIcon>
   </PropertyGroup>
 
 </Project>
