@@ -313,7 +313,14 @@ public sealed class MonoTorrentService : ITorrentService
     public async Task HashCheckAsync(Guid torrentId, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        await GetManaged(torrentId).Manager.HashCheckAsync(true);
+        var manager = GetManaged(torrentId).Manager;
+        if (manager.State != TorrentState.Stopped)
+        {
+            await manager.StopAsync();
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        await manager.HashCheckAsync(false);
     }
 
     public async Task SetFileSelectionAsync(
@@ -405,10 +412,12 @@ public sealed class MonoTorrentService : ITorrentService
                     managed.Source.MagnetUri,
                     managed.Source.TorrentFilePath,
                     managed.Source.DestinationDirectory,
-                    managed.Manager.Files
-                        .Where(file => file.Priority != Priority.DoNotDownload)
-                        .Select(file => file.Path)
-                        .ToList())).ToList();
+                    managed.Manager.HasMetadata
+                        ? managed.Manager.Files
+                            .Where(file => file.Priority != Priority.DoNotDownload)
+                            .Select(file => file.Path)
+                            .ToList()
+                        : null)).ToList();
             }
 
             var temporaryPath = $"{_manifestPath}.{Guid.NewGuid():N}.tmp";
