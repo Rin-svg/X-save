@@ -1,4 +1,4 @@
-﻿namespace HyperFetch.Torrents.Tests;
+namespace HyperFetch.Torrents.Tests;
 
 public class UnitTest1
 {

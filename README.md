@@ -147,7 +147,7 @@ Par conséquent :
 | Jalon | Contenu | Taille | Statut |
 |---|---|---|---|
 | **J1** | Socle + gestionnaire de téléchargements (clone IDM) + benchmark | XL | 🟡 En cours |
-| **J2** | Client BitTorrent (clone uTorrent) | L | ⬜ À faire |
+| **J2** | Client BitTorrent (clone uTorrent) | L | 🟡 En cours |
 | **J3** | YouTube : vidéos et playlists → MP3 | L | ⬜ À faire |
 | **J4** | Catalogue de repacks (sources externes) | M | ⬜ À faire |
 | **J5** | Fonctionnalités complémentaires + finalisation | L | ⬜ À faire |
