@@ -108,7 +108,7 @@
                             <DropShadowEffect BlurRadius="16" ShadowDepth="0"
                                               Color="#8069E7D1" />
                         </Border.Effect>
-                        <TextBlock Text="H" FontSize="19" FontWeight="Bold"
+                        <TextBlock Text="X" FontSize="19" FontWeight="Bold"
                                    Foreground="#0B1715"
                                    HorizontalAlignment="Center"
                                    VerticalAlignment="Center" />
