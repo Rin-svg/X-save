@@ -20,6 +20,9 @@ public partial class MediaDownloadViewModel : ObservableObject
     private readonly IFfmpegProcessRunner _ffmpegProcessRunner;
     private readonly ILogger<MediaDownloadViewModel> _logger;
     private MediaStreamOption? _videoAudioStream;
+    private YtDlpMediaDownloader? _ytDlpDownloader;
+    private bool _isGenericMedia;
+    private YtDlpMediaInfo? _ytDlpMedia;
 
     public MediaDownloadViewModel(
         IMediaCatalog mediaCatalog,
@@ -64,7 +67,7 @@ public partial class MediaDownloadViewModel : ObservableObject
     private bool isBusy;
 
     [ObservableProperty]
-    private string mediaStatus = "Collez un lien YouTube pour afficher les options disponibles.";
+    private string mediaStatus = "Collez un lien YouTube, Facebook ou TikTok pour afficher les options disponibles.";
 
     public string DurationText => CurrentVideo?.Duration is { } duration
         ? duration.ToString(@"hh\:mm\:ss")
@@ -96,12 +99,28 @@ public partial class MediaDownloadViewModel : ObservableObject
 
         try
         {
+            if (!IsYoutubeUrl(MediaUrl))
+            {
+                _isGenericMedia = true;
+                _ytDlpDownloader ??= new YtDlpMediaDownloader(AppContext.BaseDirectory);
+                _ytDlpMedia = await _ytDlpDownloader.GetInfoAsync(MediaUrl);
+                LoadGenericChoices(_ytDlpMedia);
+                CurrentVideo = new MediaItem(
+                    Guid.NewGuid().ToString("N"),
+                    _ytDlpMedia.Title,
+                    _ytDlpMedia.Artist ?? "Source externe",
+                    _ytDlpMedia.Duration,
+                    _ytDlpMedia.ThumbnailUrl);
+                MediaStatus = "Média prêt : choisissez une qualité puis téléchargez.";
+                return;
+            }
+
             var source = YoutubeSourceParser.Parse(MediaUrl);
             if (source.Kind != MediaSourceKind.Video)
             {
                 throw new ArgumentException("Cette vue attend le lien d’une vidéo, pas celui d’une playlist.");
             }
-
+            _isGenericMedia = false;
             var mediaSource = new MediaSource(source.Id, source.Kind);
             var video = await _mediaCatalog.GetVideoAsync(mediaSource);
             var streams = await _mediaCatalog.GetVideoStreamsAsync(mediaSource);
@@ -185,6 +204,32 @@ public partial class MediaDownloadViewModel : ObservableObject
         }
         catch (Exception exception)
         {
+            if (IsYoutubeUrl(MediaUrl) &&
+                exception is not ArgumentException)
+            {
+                try
+                {
+                    _isGenericMedia = true;
+                    _ytDlpDownloader ??= new YtDlpMediaDownloader(AppContext.BaseDirectory);
+                    _ytDlpMedia = await _ytDlpDownloader.GetInfoAsync(MediaUrl);
+                    LoadGenericChoices(_ytDlpMedia);
+                    CurrentVideo = new MediaItem(
+                        Guid.NewGuid().ToString("N"),
+                        _ytDlpMedia.Title,
+                        _ytDlpMedia.Artist ?? "YouTube",
+                        _ytDlpMedia.Duration,
+                        _ytDlpMedia.ThumbnailUrl);
+                    MediaStatus = "Média chargé via le moteur universel : choisissez une qualité puis téléchargez.";
+                    return;
+                }
+                catch (Exception fallbackException)
+                {
+                    _logger.LogWarning(fallbackException, "Could not load YouTube media with yt-dlp fallback");
+                    MediaStatus = $"Impossible de charger cette vidéo : {fallbackException.Message}";
+                    return;
+                }
+            }
+
             MediaStatus = $"Impossible de charger cette vidéo : {exception.Message}";
             _logger.LogWarning(exception, "Could not load YouTube media options");
         }
@@ -214,6 +259,93 @@ public partial class MediaDownloadViewModel : ObservableObject
         }
 
         SelectedVideoChoice = choice;
+    }
+
+    private void LoadGenericChoices(YtDlpMediaInfo media)
+    {
+        var audioFormats = media.Formats
+            .Where(format =>
+                !string.IsNullOrEmpty(format.Acodec) &&
+                format.Acodec != "none" &&
+                (string.IsNullOrEmpty(format.Vcodec) || format.Vcodec == "none"))
+            .OrderByDescending(format => format.BitrateBitsPerSecond)
+            .ToArray();
+        var bestAudio = audioFormats.FirstOrDefault();
+        if (bestAudio is not null)
+        {
+            AudioChoices.Add(new MediaStreamChoiceViewModel(
+                new MediaStreamOption(
+                    bestAudio.Id,
+                    MediaStreamKind.AudioOnly,
+                    "mp3",
+                    bestAudio.Acodec ?? "audio",
+                    bestAudio.BitrateBitsPerSecond,
+                    bestAudio.SizeBytes,
+                    "MP3",
+                    null,
+                    null),
+                "MP3",
+                null,
+                bestAudio.SizeBytes,
+                "Meilleure qualité audio"));
+        }
+
+        var videoFormats = media.Formats
+            .Where(format =>
+                !string.IsNullOrEmpty(format.Vcodec) &&
+                format.Vcodec != "none" &&
+                format.Height is > 0)
+            .GroupBy(format => format.Height)
+            .Select(group => group
+                .OrderByDescending(format => format.BitrateBitsPerSecond)
+                .First())
+            .OrderByDescending(format => format.Height)
+            .ToArray();
+        foreach (var format in videoFormats)
+        {
+            VideoChoices.Add(new MediaStreamChoiceViewModel(
+                new MediaStreamOption(
+                    format.Id,
+                    MediaStreamKind.VideoOnly,
+                    "mp4",
+                    format.Vcodec ?? "video",
+                    format.BitrateBitsPerSecond,
+                    format.SizeBytes,
+                    $"{format.Height}p",
+                    null,
+                    format.Height),
+                "MP4",
+                null,
+                format.SizeBytes,
+                $"{format.Height}p"));
+        }
+
+        SelectedAudioChoice = AudioChoices.FirstOrDefault();
+        SelectedVideoChoice = VideoChoices
+            .OrderBy(choice => Math.Abs((choice.Stream.Height ?? 360) - 360))
+            .FirstOrDefault();
+        if (SelectedAudioChoice is not null)
+        {
+            SelectAudioChoice(SelectedAudioChoice);
+        }
+        if (SelectedVideoChoice is not null)
+        {
+            SelectVideoChoice(SelectedVideoChoice);
+        }
+    }
+
+    private static bool IsYoutubeUrl(string value)
+    {
+        if (!Uri.TryCreate(value.Trim(), UriKind.Absolute, out var uri))
+        {
+            return false;
+        }
+
+        return uri.Host.Equals("youtube.com", StringComparison.OrdinalIgnoreCase) ||
+               uri.Host.Equals("www.youtube.com", StringComparison.OrdinalIgnoreCase) ||
+               uri.Host.Equals("m.youtube.com", StringComparison.OrdinalIgnoreCase) ||
+               uri.Host.Equals("music.youtube.com", StringComparison.OrdinalIgnoreCase) ||
+               uri.Host.Equals("youtu.be", StringComparison.OrdinalIgnoreCase);
     }
 
     [RelayCommand]
@@ -247,6 +379,32 @@ public partial class MediaDownloadViewModel : ObservableObject
         try
         {
             Directory.CreateDirectory(DestinationDirectory);
+
+            if (_isGenericMedia && _ytDlpDownloader is not null)
+            {
+                if (SelectedAudioChoice is { } genericAudio)
+                {
+                    MediaStatus = "Téléchargement de l’audio…";
+                    completedFiles.Add(await _ytDlpDownloader.DownloadAsync(
+                        MediaUrl,
+                        genericAudio.Stream.Id,
+                        true,
+                        DestinationDirectory));
+                }
+
+                if (SelectedVideoChoice is { } genericVideo)
+                {
+                    MediaStatus = "Téléchargement de la vidéo…";
+                    completedFiles.Add(await _ytDlpDownloader.DownloadAsync(
+                        MediaUrl,
+                        genericVideo.Stream.Id,
+                        false,
+                        DestinationDirectory));
+                }
+
+                MediaStatus = $"Téléchargement terminé : {string.Join(", ", completedFiles.Select(Path.GetFileName))}";
+                return;
+            }
 
             if (SelectedAudioChoice is { } audioChoice)
             {

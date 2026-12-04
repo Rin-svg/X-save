@@ -1,10 +1,12 @@
-# HyperFetch (dépôt GitHub : X-save)
+# X-Save (dépôt GitHub : Rin-svg/X-save)
 
 > *Nom de travail : à renommer librement avant la première publication.*
 
 Application de bureau **Windows** en **C# / .NET 10** qui regroupe, dans une seule interface, un gestionnaire de téléchargements segmenté (type IDM), un client BitTorrent (type uTorrent), un module YouTube / playlists → MP3 et un catalogue de repacks, avec des fonctionnalités complémentaires (historique, limitation de débit, planification, notifications).
 
 > **Statut actuel : J1 et J2 terminés ; J3 en cours (environ 90 %), J4 terminé (100 %) et J5 commencé.** Les critères du moteur HTTP, de la reprise et de la virtualisation du J1 sont vérifiés. Le client BitTorrent est validé par des tests locaux et un téléchargement légal de bout en bout. L'écran média J3 est intégré et son parcours vidéo a été validé avec un film libre et FFmpeg ; les sources génériques RSS/Atom et HTML de J4 sont intégrées et testées de bout en bout sur HTTP local.
+
+> **IA locale :** Ollama est intégrable depuis l’onglet « IA locale » avec `llama3.2:1b` par défaut.
 
 ## Sommaire
 

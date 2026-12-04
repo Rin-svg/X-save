@@ -6,6 +6,8 @@ public sealed class HttpDownloadOptions
 
     public int MaxConnections { get; init; } = 8;
 
+    public long GlobalMaxDownloadBytesPerSecond { get; set; }
+
     public int SegmentSizeBytes { get; init; } = 1024 * 1024;
 
     public int MinimumSegmentedSizeBytes { get; init; } = 2 * 1024 * 1024;
@@ -37,6 +39,11 @@ public sealed class HttpDownloadOptions
         if (BufferSizeBytes < 1)
         {
             throw new ArgumentOutOfRangeException(nameof(BufferSizeBytes));
+        }
+
+        if (GlobalMaxDownloadBytesPerSecond < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(GlobalMaxDownloadBytesPerSecond));
         }
     }
 }
