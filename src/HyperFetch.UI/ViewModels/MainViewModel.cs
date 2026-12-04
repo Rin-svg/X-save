@@ -16,8 +16,8 @@ using System.ComponentModel;
 using System.Data.Common;
 using System.Diagnostics;
 using System.IO;
+using System.Globalization;
 using System.Net.Http;
-using System.Threading.Channels;
 using System.Windows;
 using System.Windows.Threading;
 
@@ -36,7 +36,7 @@ public partial class MainViewModel : ObservableObject
     private readonly ILogger<MainViewModel> _logger;
     private readonly Dispatcher _dispatcher;
     private readonly DispatcherTimer _torrentRefreshTimer;
-    private readonly Channel<DownloadEntryViewModel> _queue = Channel.CreateUnbounded<DownloadEntryViewModel>();
+    private readonly DownloadPriorityQueue _queue = new();
     private readonly ConcurrentDictionary<DownloadEntryViewModel, ActiveDownload> _activeDownloads = new();
     private readonly CancellationTokenSource _shutdown = new();
     private readonly Task[] _workers;
@@ -65,10 +65,16 @@ public partial class MainViewModel : ObservableObject
         Settings = settings;
         ollamaBaseUrl = settings.OllamaBaseUrl;
         ollamaModel = settings.OllamaModel;
+        downloadDirectory = settings.DownloadDirectory;
+        maxConcurrentDownloadsText = settings.MaxConcurrentDownloads.ToString(CultureInfo.InvariantCulture);
+        maxConnectionsText = settings.MaxConnections.ToString(CultureInfo.InvariantCulture);
+        globalMaxDownloadMegabytesPerSecondText =
+            settings.GlobalMaxDownloadMegabytesPerSecond.ToString(CultureInfo.InvariantCulture);
+        torrentDestinationDirectory = settings.TorrentDestinationDirectory;
         Catalog = new CatalogViewModel(catalogSources, loggerFactory.CreateLogger<CatalogViewModel>(), OpenCatalogLinkAsync);
         enableDht = settings.EnableDht;
         enablePeerExchange = settings.EnablePeerExchange;
-        globalMaxDownloadMegabytesPerSecond = settings.GlobalMaxDownloadMegabytesPerSecond;
+        mediaDownload.DestinationDirectory = settings.DownloadDirectory;
         _dispatcher = Application.Current?.Dispatcher ?? Dispatcher.CurrentDispatcher;
         _downloadScheduler = new DownloadScheduler(
             async (source, cancellationToken) =>
@@ -90,6 +96,7 @@ public partial class MainViewModel : ObservableObject
     public ObservableCollection<TorrentSnapshot> Torrents { get; } = [];
     public ObservableCollection<TorrentFileSelectionViewModel> TorrentFiles { get; } = [];
     public MediaDownloadViewModel MediaDownload => _mediaDownload;
+    public IReadOnlyList<DownloadPriority> DownloadPriorities { get; } = Enum.GetValues<DownloadPriority>();
 
     public CatalogViewModel Catalog { get; }
 
@@ -111,7 +118,16 @@ public partial class MainViewModel : ObservableObject
     private string historySearchText = string.Empty;
 
     [ObservableProperty]
-    private int globalMaxDownloadMegabytesPerSecond;
+    private string downloadDirectory;
+
+    [ObservableProperty]
+    private string maxConcurrentDownloadsText;
+
+    [ObservableProperty]
+    private string maxConnectionsText;
+
+    [ObservableProperty]
+    private string globalMaxDownloadMegabytesPerSecondText;
 
     [ObservableProperty]
     private string scheduledStart = string.Empty;
@@ -255,47 +271,80 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
-    partial void OnEnableDhtChanged(bool value) => SaveTorrentNetworkOptions();
-
-    partial void OnEnablePeerExchangeChanged(bool value) => SaveTorrentNetworkOptions();
-
-    partial void OnGlobalMaxDownloadMegabytesPerSecondChanged(int value) => SaveDownloadLimit();
-
-    private void SaveDownloadLimit()
+    [RelayCommand]
+    private void BrowseDownloadDirectory()
     {
-        Settings.GlobalMaxDownloadMegabytesPerSecond = GlobalMaxDownloadMegabytesPerSecond;
-        try
+        var fallbackDirectory = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+            "Downloads");
+        var dialog = new OpenFolderDialog
         {
-            Settings.Save();
-            _httpDownloadOptions.GlobalMaxDownloadBytesPerSecond =
-                checked((long)GlobalMaxDownloadMegabytesPerSecond * 1024 * 1024);
-            _torrentService.ConfigureNetworkOptions(Settings.CreateTorrentNetworkOptions());
-            Status = GlobalMaxDownloadMegabytesPerSecond == 0
-                ? "Limite globale désactivée."
-                : $"Limite globale réglée sur {GlobalMaxDownloadMegabytesPerSecond} Mo/s.";
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
-                                           ArgumentException or InvalidDataException)
+            Title = "Choisir le dossier de téléchargement",
+            InitialDirectory = Directory.Exists(DownloadDirectory)
+                ? DownloadDirectory
+                : fallbackDirectory
+        };
+
+        if (dialog.ShowDialog() == true)
         {
-            Status = $"Impossible d'enregistrer la limite : {exception.Message}";
-            _logger.LogError(exception, "Could not save download limit");
+            DownloadDirectory = dialog.FolderName;
         }
     }
 
-    private void SaveTorrentNetworkOptions()
+    [RelayCommand]
+    private void SaveSettings()
     {
-        Settings.EnableDht = EnableDht;
-        Settings.EnablePeerExchange = EnablePeerExchange;
+        if (!int.TryParse(MaxConcurrentDownloadsText, NumberStyles.None, CultureInfo.InvariantCulture, out var maxConcurrentDownloads) ||
+            !int.TryParse(MaxConnectionsText, NumberStyles.None, CultureInfo.InvariantCulture, out var maxConnections) ||
+            !int.TryParse(GlobalMaxDownloadMegabytesPerSecondText, NumberStyles.None, CultureInfo.InvariantCulture, out var maxDownloadMegabytesPerSecond))
+        {
+            Status = "Les limites de téléchargement doivent être des nombres entiers valides.";
+            return;
+        }
+
+        var updatedSettings = Settings with
+        {
+            DownloadDirectory = DownloadDirectory.Trim(),
+            TorrentDestinationDirectory = TorrentDestinationDirectory.Trim(),
+            MaxConcurrentDownloads = maxConcurrentDownloads,
+            MaxConnections = maxConnections,
+            GlobalMaxDownloadMegabytesPerSecond = maxDownloadMegabytesPerSecond,
+            EnableDht = EnableDht,
+            EnablePeerExchange = EnablePeerExchange,
+            OllamaBaseUrl = OllamaBaseUrl.Trim(),
+            OllamaModel = OllamaModel.Trim()
+        };
+
         try
         {
-            Settings.Save();
+            updatedSettings.Save();
+            Settings.DownloadDirectory = updatedSettings.DownloadDirectory;
+            Settings.TorrentDestinationDirectory = updatedSettings.TorrentDestinationDirectory;
+            Settings.MaxConcurrentDownloads = updatedSettings.MaxConcurrentDownloads;
+            Settings.MaxConnections = updatedSettings.MaxConnections;
+            Settings.GlobalMaxDownloadMegabytesPerSecond = updatedSettings.GlobalMaxDownloadMegabytesPerSecond;
+            Settings.EnableDht = updatedSettings.EnableDht;
+            Settings.EnablePeerExchange = updatedSettings.EnablePeerExchange;
+            Settings.OllamaBaseUrl = updatedSettings.OllamaBaseUrl;
+            Settings.OllamaModel = updatedSettings.OllamaModel;
+            _httpDownloadOptions.GlobalMaxDownloadBytesPerSecond =
+                checked((long)Settings.GlobalMaxDownloadMegabytesPerSecond * 1024 * 1024);
             _torrentService.ConfigureNetworkOptions(Settings.CreateTorrentNetworkOptions());
-            Status = "Réglages DHT/PEX enregistrés pour les nouveaux torrents.";
+            MediaDownload.DestinationDirectory = Settings.DownloadDirectory;
+            DownloadDirectory = Settings.DownloadDirectory;
+            TorrentDestinationDirectory = Settings.TorrentDestinationDirectory;
+            Status = "Paramètres enregistrés. Les dossiers, la limite de débit et DHT/PEX sont actifs immédiatement; les limites de connexions et Ollama seront appliquées après redémarrage.";
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                           ArgumentException or InvalidDataException or NotSupportedException)
         {
-            Status = $"Impossible d'enregistrer les réglages torrent : {exception.Message}";
-            _logger.LogError(exception, "Could not save torrent network settings");
+            Status = $"Impossible d'enregistrer les paramètres : {exception.Message}";
+            _logger.LogError(exception, "Could not save application settings");
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or OverflowException)
+        {
+            Status = $"Paramètres enregistrés, mais leur application a échoué : {exception.Message}";
+            _logger.LogError(exception, "Could not apply saved application settings");
         }
     }
 
@@ -435,10 +484,10 @@ public partial class MainViewModel : ObservableObject
                 var entry = new DownloadEntryViewModel(request);
                 Downloads.Insert(0, entry);
                 entry.Status = "En attente";
-                if (!_queue.Writer.TryWrite(entry))
+                if (!_queue.TryEnqueue(entry))
                 {
                     entry.Status = "Échec";
-                    entry.Error = "La file de téléchargements est fermée.";
+                    entry.Error = "Impossible d'ajouter la reprise à la file.";
                 }
             }
 
@@ -466,6 +515,7 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(AskLocalAiCommand))]
+    [NotifyCanExecuteChangedFor(nameof(OpenMediaFromAiPromptCommand))]
     private string aiPrompt = string.Empty;
 
     [ObservableProperty]
@@ -480,6 +530,43 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private bool isLocalAiBusy;
 
+    [RelayCommand(CanExecute = nameof(CanOpenMediaFromAiPrompt))]
+    private async Task OpenMediaFromAiPromptAsync(CancellationToken cancellationToken)
+    {
+        var mediaUrl = ExtractFirstUrl(AiPrompt);
+        if (mediaUrl is null)
+        {
+            Status = "Ajoutez un lien de vidéo ou de playlist YouTube dans le message.";
+            return;
+        }
+
+        var route = await LinkRouter.RouteAsync(mediaUrl, cancellationToken).ConfigureAwait(true);
+        if (route.Kind != RoutedKind.Media)
+        {
+            Status = "Le lien du message n’est pas une vidéo ou une playlist prise en charge.";
+            return;
+        }
+
+        await OpenMediaUrlAsync(mediaUrl, cancellationToken);
+    }
+
+    private async Task OpenMediaUrlAsync(string mediaUrl, CancellationToken cancellationToken)
+    {
+        MediaDownload.MediaUrl = mediaUrl;
+        SelectedTabIndex = 1;
+        await MediaDownload.LoadVideoCommand.ExecuteAsync(cancellationToken);
+        Status = MediaDownload.MediaStatus;
+    }
+
+    private bool CanOpenMediaFromAiPrompt() => !string.IsNullOrWhiteSpace(AiPrompt);
+
+    private static string? ExtractFirstUrl(string text) =>
+        text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+            .Select(token => token.Trim('"', '\'', '<', '>', '(', ')', '[', ']', '{', '}', ',', '.', ';', '!', '?'))
+            .FirstOrDefault(token =>
+                Uri.TryCreate(token, UriKind.Absolute, out var uri) &&
+                (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps));
+
     [RelayCommand]
     private async Task AskLocalAiAsync(CancellationToken cancellationToken)
     {
@@ -487,6 +574,18 @@ public partial class MainViewModel : ObservableObject
         {
             Status = "Saisissez une question pour l’IA locale.";
             return;
+        }
+
+        var mediaUrl = ExtractFirstUrl(AiPrompt);
+        if (mediaUrl is not null)
+        {
+            var route = await LinkRouter.RouteAsync(mediaUrl, cancellationToken).ConfigureAwait(true);
+            if (route.Kind == RoutedKind.Media)
+            {
+                await OpenMediaUrlAsync(mediaUrl, cancellationToken);
+                AiResponse = "Lien vidéo transmis au téléchargeur. Choisissez les pistes et confirmez le téléchargement dans l’onglet Médias.";
+                return;
+            }
         }
 
         IsLocalAiBusy = true;
@@ -515,39 +614,12 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
-    partial void OnOllamaBaseUrlChanged(string value)
-    {
-        Settings.OllamaBaseUrl = value;
-        SaveOllamaSettings();
-    }
-
-    partial void OnOllamaModelChanged(string value)
-    {
-        Settings.OllamaModel = value;
-        SaveOllamaSettings();
-    }
-
-    private void SaveOllamaSettings()
-    {
-        try
-        {
-            Settings.Save();
-            Status = "Configuration Ollama enregistrée. Le redémarrage applique l’adresse ou le modèle.";
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
-                                           ArgumentException or InvalidDataException)
-        {
-            Status = $"Impossible d’enregistrer Ollama : {exception.Message}";
-            _logger.LogWarning(exception, "Could not save Ollama settings");
-        }
-    }
-
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(OpenMagnetCommand))]
     private string magnetUri = string.Empty;
 
     [ObservableProperty]
-    private string torrentDestinationDirectory = GetDefaultTorrentDestination();
+    private string torrentDestinationDirectory = string.Empty;
 
     private bool CanOpenMagnet() => MagnetUri.StartsWith("magnet:", StringComparison.OrdinalIgnoreCase);
 
@@ -616,12 +688,6 @@ public partial class MainViewModel : ObservableObject
             _logger.LogWarning(exception, "Could not open torrent file {TorrentPath}", torrentPath);
         }
     }
-
-    private static string GetDefaultTorrentDestination() => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-        "Downloads",
-        "HyperFetch",
-        "Torrents");
 
     [RelayCommand]
     private void BrowseTorrentDestination()
@@ -753,10 +819,10 @@ public partial class MainViewModel : ObservableObject
         request.Validate();
         var entry = new DownloadEntryViewModel(request);
         Downloads.Insert(0, entry);
-        if (!_queue.Writer.TryWrite(entry))
+        if (!_queue.TryEnqueue(entry))
         {
             entry.Status = "Échec";
-            entry.Error = "La file de téléchargements est fermée.";
+            entry.Error = "Impossible d'ajouter le téléchargement à la file.";
             _logger.LogError("Could not enqueue download {Source}", source);
             Status = "Impossible d'ajouter le téléchargement à la file.";
             return;
@@ -768,7 +834,6 @@ public partial class MainViewModel : ObservableObject
 
     [RelayCommand(CanExecute = nameof(CanAddDownload))]
     private Task AddDownloadAsync() => AddDownloadFromUrlAsync(Url);
-
 
 
 
@@ -790,7 +855,7 @@ public partial class MainViewModel : ObservableObject
                     SelectedTabIndex = 1;
                     Url = string.Empty;
                     await MediaDownload.LoadVideoCommand.ExecuteAsync(null);
-                    Status = "Lien YouTube / média détecté → onglet YouTube / Média";
+                    Status = MediaDownload.MediaStatus;
                     return;
                 case RoutedKind.TorrentMagnet:
                     MagnetUri = rawUrl.Trim();
@@ -839,11 +904,7 @@ public partial class MainViewModel : ObservableObject
         }
 
         download.Status = "En attente";
-        if (!_queue.Writer.TryWrite(download))
-        {
-            download.Status = "Échec";
-            download.Error = "La file de téléchargements est fermée.";
-        }
+        _queue.TryEnqueue(download);
     }
 
     [RelayCommand]
@@ -903,11 +964,7 @@ public partial class MainViewModel : ObservableObject
         foreach (var download in Downloads.Where(item => item.Status == "En pause"))
         {
             download.Status = "En attente";
-            if (!_queue.Writer.TryWrite(download))
-            {
-                download.Status = "Échec";
-                download.Error = "La file de téléchargements est fermée.";
-            }
+            _queue.TryEnqueue(download);
         }
 
         Status = "Reprise des téléchargements en pause.";
@@ -917,7 +974,6 @@ public partial class MainViewModel : ObservableObject
     {
         _torrentRefreshTimer.Stop();
         _downloadScheduler.Dispose();
-        _queue.Writer.TryComplete();
         _shutdown.Cancel();
         foreach (var active in _activeDownloads.Values)
         {
@@ -925,14 +981,16 @@ public partial class MainViewModel : ObservableObject
         }
 
         await Task.WhenAll(_workers).ConfigureAwait(false);
+        _queue.Dispose();
     }
 
     private async Task ProcessQueueAsync()
     {
         try
         {
-            await foreach (var download in _queue.Reader.ReadAllAsync(_shutdown.Token).ConfigureAwait(false))
+            while (true)
             {
+                var download = await _queue.DequeueAsync(_shutdown.Token).ConfigureAwait(false);
                 if (download.Status != "En attente")
                 {
                     continue;

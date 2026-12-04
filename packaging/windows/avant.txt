@@ -1,0 +1,40 @@
+﻿X-Save - Informations importantes avant l'installation
+
+Bienvenue dans l'assistant d'installation de X-Save. Prenez une minute pour lire ces informations avant de continuer.
+
+
+CE QUE VOUS ALLEZ INSTALLER
+
+X-Save est une application Windows qui regroupe dans une seule fenêtre :
+  - un gestionnaire de téléchargements segmenté (plusieurs connexions en parallèle, pause et reprise, file d'attente) ;
+  - un client BitTorrent (fichiers .torrent et liens magnet) ;
+  - un module YouTube / Média (vidéos et playlists, conversion en MP3) ;
+  - un catalogue de sources externes (flux RSS/Atom et pages HTML) ;
+  - un historique, une limitation de débit, une planification et des notifications.
+
+X-Save est en développement actif : certaines fonctions peuvent encore évoluer.
+
+
+CONFIGURATION REQUISE
+
+  - Windows 10 ou Windows 11, en 64 bits.
+  - Runtime « .NET Desktop » 10 (x64). Si Windows vous propose de l'installer au premier lancement, acceptez ; vous pouvez aussi le télécharger gratuitement sur https://dotnet.microsoft.com/download/dotnet/10.0
+  - Quelques centaines de Mo d'espace disque pour l'application, plus l'espace nécessaire à vos téléchargements.
+  - Une connexion Internet pour télécharger.
+
+
+COMPOSANTS FACULTATIFS (NON INCLUS)
+
+  - FFmpeg : nécessaire pour convertir en MP3 et pour fusionner l'audio et la vidéo dans le module YouTube / Média. Installation conseillée : winget install Gyan.FFmpeg
+  - Ollama : nécessaire uniquement pour l'onglet « IA locale ».
+
+Sans ces composants, le gestionnaire de téléchargements, le client BitTorrent et le catalogue fonctionnent normalement.
+
+
+AVANT DE CONTINUER
+
+  - Fermez X-Save s'il est déjà ouvert, pour que l'installation puisse remplacer ses fichiers.
+  - Si une version précédente est installée, elle sera mise à jour. Vos paramètres et vos fichiers téléchargés ne sont pas touchés.
+  - N'utilisez X-Save que pour télécharger du contenu dont vous avez le droit. Vous êtes responsable de l'usage que vous en faites.
+
+Cliquez sur « Suivant » pour continuer.

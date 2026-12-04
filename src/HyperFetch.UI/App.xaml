@@ -1,7 +1,9 @@
 <Application x:Class="HyperFetch.UI.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:HyperFetch.UI">
     <Application.Resources>
+        <local:ByteRateConverter x:Key="ByteRateConverter" />
         <SolidColorBrush x:Key="CanvasBrush" Color="#080D12" />
         <SolidColorBrush x:Key="PanelBrush" Color="#101820" />
         <SolidColorBrush x:Key="PanelRaisedBrush" Color="#17232B" />

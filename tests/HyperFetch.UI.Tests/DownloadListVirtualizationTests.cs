@@ -43,10 +43,12 @@ public sealed class DownloadListVirtualizationTests
                 Assert.True(VirtualizingPanel.GetIsVirtualizing(grid));
                 Assert.Equal(VirtualizationMode.Recycling, VirtualizingPanel.GetVirtualizationMode(grid));
                 Assert.True(ScrollViewer.GetCanContentScroll(grid));
+                Assert.Contains(grid.Columns, column => Equals(column.Header, "PRIORITÉ"));
+                var tabs = Assert.IsType<TabControl>(window.FindName("MainTabs"));
+                Assert.Contains(tabs.Items.Cast<TabItem>(), tab => Equals(tab.Header, "Paramètres"));
                 Assert.InRange(FindVisualChildren<DataGridRow>(grid).Count(), 1, 100);
 
-                var tabs = Assert.IsType<TabControl>(window.FindName("MainTabs"));
-                Assert.Contains(tabs.Items.Cast<TabItem>(), tab => Equals(tab.Header, "YouTube / Facebook / TikTok"));
+                Assert.Contains(tabs.Items.Cast<TabItem>(), tab => Equals(tab.Header, "Médias"));
 
                 tabs.SelectedIndex = 1;
                 window.UpdateLayout();
@@ -60,6 +62,18 @@ public sealed class DownloadListVirtualizationTests
                 Assert.Contains("AudioChoicesPanel", renderedNames);
                 Assert.Contains("VideoChoicesPanel", renderedNames);
                 Assert.Contains("MediaDownloadButton", renderedNames);
+                Assert.Contains("PlaylistVideosGrid", renderedNames);
+
+                var settingsTab = tabs.Items.Cast<TabItem>()
+                    .Single(tab => Equals(tab.Header, "Paramètres"));
+                tabs.SelectedItem = settingsTab;
+                window.UpdateLayout();
+                var settingsNames = FindVisualChildren<FrameworkElement>(window)
+                    .Select(element => element.Name)
+                    .ToHashSet(StringComparer.Ordinal);
+                Assert.Contains("DownloadDirectoryInput", settingsNames);
+                Assert.Contains("TorrentDestinationInput", settingsNames);
+                Assert.Contains("SaveSettingsButton", settingsNames);
 
                 window.Close();
                 app.Shutdown();
@@ -108,6 +122,8 @@ public sealed class DownloadListVirtualizationTests
 
     private sealed class DownloadListContext
     {
+        public int SelectedTabIndex { get; set; }
+
         public ObservableCollection<DownloadItem> Downloads { get; } =
             new(Enumerable.Range(0, 1_000).Select(index => new DownloadItem(index)));
     }

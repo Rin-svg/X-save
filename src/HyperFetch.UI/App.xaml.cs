@@ -93,6 +93,13 @@ public partial class App : Application
                 services.AddSingleton<IYoutubeAudioStreamProvider>(provider =>
                     provider.GetRequiredService<IYoutubeSelectedAudioStreamProvider>());
                 services.AddSingleton<IFfmpegProcessRunner, ProcessFfmpegRunner>();
+                services.AddSingleton<IPlaylistAudioDownloader, YoutubeExplodePlaylistAudioDownloader>();
+                services.AddSingleton(serviceProvider => new PlaylistMp3Service(
+                    serviceProvider.GetRequiredService<IMediaCatalog>(),
+                    serviceProvider.GetRequiredService<IPlaylistAudioDownloader>(),
+                    () => new FfmpegMp3Converter(
+                        FfmpegLocator.FindExecutable(AppContext.BaseDirectory),
+                        serviceProvider.GetRequiredService<IFfmpegProcessRunner>())));
                 services.AddTransient<MediaDownloadViewModel>();
                 services.AddTransient<MainViewModel>();
             })

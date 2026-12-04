@@ -1,0 +1,66 @@
+﻿CONTRAT DE LICENCE UTILISATEUR FINAL - X-Save
+
+Copyright (c) 2026 Les auteurs de X-Save. Tous droits réservés.
+
+Veuillez lire attentivement ce contrat avant d'installer ou d'utiliser X-Save (le « Logiciel »). En cliquant sur « J'accepte les termes du contrat » puis en installant le Logiciel, vous reconnaissez avoir lu, compris et accepté les termes ci-dessous. Si vous n'êtes pas d'accord, cliquez sur « Annuler » : le Logiciel ne sera pas installé.
+
+
+1. OBJET
+
+Le Logiciel est une application de bureau pour Windows qui regroupe, dans une seule interface : un gestionnaire de téléchargements HTTP(S) segmenté, un client BitTorrent, un module de récupération de médias (vidéos et playlists YouTube, conversion en MP3) et un lecteur de catalogues externes (flux RSS/Atom et pages HTML), ainsi que des fonctions complémentaires (historique, limitation de débit, planification, notifications).
+
+
+2. LICENCE D'UTILISATION
+
+Les auteurs vous accordent une licence personnelle, gratuite, non exclusive et non transférable pour installer et utiliser le Logiciel sur les ordinateurs dont vous êtes propriétaire ou que vous avez le droit d'utiliser.
+
+Vous pouvez redistribuer gratuitement l'installateur d'origine, sans le modifier et en conservant le présent contrat.
+
+
+3. RESTRICTIONS
+
+Vous vous engagez à ne pas : (a) vendre, louer ou sous-licencier le Logiciel ; (b) supprimer ou modifier les mentions de droit d'auteur ; (c) présenter le Logiciel comme votre propre création ; (d) utiliser le Logiciel pour une activité illégale ou contraire aux droits de tiers.
+
+Si le code source du Logiciel est publié dans un dépôt public, sa licence est celle indiquée dans le fichier LICENSE de ce dépôt. Le présent contrat régit l'utilisation de la version installée par cet installateur.
+
+
+4. USAGE LÉGAL ET RESPONSABILITÉ DE L'UTILISATEUR
+
+Vous n'utilisez le Logiciel que pour télécharger du contenu dont vous avez le droit. Les conditions d'utilisation de certains services (par exemple YouTube) interdisent en général le téléchargement en dehors de leurs fonctions officielles, et de nombreux contenus (logiciels, jeux, films, musiques) sont protégés par le droit d'auteur.
+
+Le Logiciel ne contient et ne distribue aucun contenu protégé. Il ne fournit aucun accès particulier à des sites tiers. Chaque utilisateur est seul responsable de l'usage qu'il fait de l'outil et du respect des lois et des conditions d'utilisation applicables.
+
+
+5. COMPOSANTS TIERS
+
+Le Logiciel s'appuie sur des bibliothèques libres, chacune restant soumise à sa propre licence, notamment : MonoTorrent (MIT), YoutubeExplode (MIT), CommunityToolkit.Mvvm (MIT), Serilog (Apache-2.0) et les bibliothèques Microsoft .NET (MIT).
+
+FFmpeg (LGPL ou GPL selon sa construction) et Ollama (MIT) sont des programmes externes, facultatifs, qui ne sont pas inclus dans l'installateur. Leur installation et leur utilisation relèvent de leurs propres licences.
+
+
+6. DONNÉES PERSONNELLES
+
+Le Logiciel n'envoie aucune donnée vers les auteurs. Vos paramètres, votre historique et les journaux de diagnostic sont enregistrés localement sur votre ordinateur. Les connexions réseau effectuées par le Logiciel sont celles que vous demandez : serveurs de téléchargement, services de médias, pairs BitTorrent (qui peuvent voir votre adresse IP) et sources de catalogue que vous avez saisies.
+
+
+7. ABSENCE DE GARANTIE
+
+LE LOGICIEL EST FOURNI « EN L'ÉTAT », SANS GARANTIE D'AUCUNE SORTE, EXPRESSE OU IMPLICITE, Y COMPRIS, SANS LIMITATION, LES GARANTIES DE QUALITÉ MARCHANDE, D'ADÉQUATION À UN USAGE PARTICULIER ET D'ABSENCE DE CONTREFAÇON. Les auteurs ne garantissent pas que le Logiciel fonctionnera sans interruption ni sans erreur, ni qu'il atteindra une vitesse de téléchargement donnée : celle-ci dépend de votre connexion, des serveurs distants et de votre disque. Les services de tiers (YouTube, trackers, sites de catalogue) peuvent changer ou cesser de fonctionner à tout moment.
+
+
+8. LIMITATION DE RESPONSABILITÉ
+
+Dans les limites permises par la loi, les auteurs ne pourront en aucun cas être tenus responsables des dommages directs ou indirects (perte de données, perte de profits, interruption d'activité, poursuites liées au contenu téléchargé, etc.) résultant de l'installation ou de l'utilisation du Logiciel, même s'ils ont été informés de la possibilité de tels dommages.
+
+
+9. RÉSILIATION
+
+Cette licence est valable tant que vous respectez ce contrat. Elle prend fin automatiquement si vous ne le respectez pas. Vous pouvez y mettre fin à tout moment en désinstallant le Logiciel et en supprimant toutes ses copies.
+
+
+10. CONTACT
+
+Questions, rapports de bogues et suggestions : https://github.com/Rin-svg/X-save
+
+
+En installant X-Save, vous acceptez l'ensemble des termes de ce contrat.

@@ -1,0 +1,40 @@
+﻿X-Save a été installé avec succès
+
+Merci d'avoir installé X-Save. Voici de quoi bien démarrer.
+
+
+PREMIERS PAS
+
+  1. Lancez X-Save depuis le menu Démarrer (ou depuis le raccourci du Bureau si vous l'avez demandé).
+  2. Téléchargement HTTP(S) : collez une adresse avec « Ajouter », ou glissez-déposez un lien dans la fenêtre. Vous pouvez mettre en pause, reprendre ou supprimer chaque téléchargement ; une coupure réseau ou une fermeture de l'application ne fait pas perdre le travail déjà fait.
+  3. BitTorrent : ouvrez un fichier .torrent ou collez un lien magnet, puis choisissez les fichiers à télécharger.
+  4. YouTube / Média : collez le lien d'une vidéo ou d'une playlist, choisissez le format, la qualité ou le débit MP3, puis lancez le téléchargement. Cette fonction nécessite FFmpeg.
+  5. Catalogue : saisissez l'adresse d'une source (flux RSS/Atom ou page HTML) pour parcourir ses entrées et les envoyer au bon moteur de téléchargement.
+  6. IA locale : l'onglet « IA locale » nécessite Ollama ; le modèle llama3.2:1b est utilisé par défaut.
+
+
+SI L'APPLICATION NE DÉMARRE PAS
+
+Vérifiez que le runtime « .NET Desktop » 10 (x64) est installé : https://dotnet.microsoft.com/download/dotnet/10.0
+
+
+OÙ SONT VOS DONNÉES ?
+
+  - Paramètres : %APPDATA%\HyperFetch\settings.json
+  - L'historique et les journaux de diagnostic sont également enregistrés localement par l'application.
+  - La désinstallation ne supprime pas vos fichiers téléchargés. Vos paramètres restent dans %APPDATA%\HyperFetch ; supprimez ce dossier si vous voulez repartir de zéro.
+
+
+À SAVOIR
+
+  - La vitesse dépend de votre connexion, du serveur distant et de votre disque : certains serveurs limitent le débit ou le nombre de connexions.
+  - YouTube modifie régulièrement son site : l'extraction peut cesser de fonctionner jusqu'à une mise à jour de X-Save.
+  - Sans pairs disponibles, un torrent ne peut pas se télécharger ; certains réseaux (entreprise, campus, opérateur) bloquent le protocole BitTorrent.
+  - N'utilisez X-Save que pour télécharger du contenu dont vous avez le droit.
+
+
+AIDE ET SUGGESTIONS
+
+Un problème, une idée ? https://github.com/Rin-svg/X-save
+
+Bon téléchargement !

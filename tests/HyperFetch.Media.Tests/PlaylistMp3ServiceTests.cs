@@ -76,6 +76,30 @@ public sealed class PlaylistMp3ServiceTests
             192));
     }
 
+    [Fact]
+    public async Task ConvertSelectedAsync_DoesNotResolveFfmpegUntilASelectedItemIsConverted()
+    {
+        var catalog = new FakeMediaCatalog([]);
+        var downloader = new FakePlaylistAudioDownloader();
+        var converterRequested = false;
+        var service = new PlaylistMp3Service(
+            catalog,
+            downloader,
+            () =>
+            {
+                converterRequested = true;
+                throw new FileNotFoundException("FFmpeg is missing.");
+            });
+
+        await Assert.ThrowsAsync<ArgumentException>(() => service.ConvertSelectedAsync(
+            new MediaSource("PL1234567890", MediaSourceKind.Playlist),
+            new HashSet<string>(StringComparer.Ordinal),
+            Path.GetTempPath(),
+            192));
+
+        Assert.False(converterRequested);
+    }
+
     private static MediaItem CreateVideo(string id, string title) =>
         new(id, title, "Artist", TimeSpan.FromMinutes(3), null);
 

@@ -50,6 +50,68 @@ public sealed class CatalogEndToEndTests
     }
 
     [Fact]
+    public async Task MainViewModel_AddDownloadCommandLoadsYoutubePlaylistForSelection()
+    {
+        using var httpClient = new HttpClient();
+        var viewModel = CreateMainViewModel(
+            [new RssAtomCatalogSource(httpClient)],
+            new RecordingTorrentService(),
+            httpClient,
+            new AvailableMediaCatalog());
+
+        try
+        {
+            viewModel.Url = "https://youtube.com/playlist?list=PLh_6Ban_akQWfoMaSGgAkfyuKYrwUMdUI&si=jtGUQE-8iH0O1gQm";
+            await viewModel.AddDownloadCommand.ExecuteAsync(null);
+
+            Assert.Empty(viewModel.Downloads);
+            Assert.Equal(1, viewModel.SelectedTabIndex);
+            Assert.True(viewModel.MediaDownload.IsPlaylistMode);
+            Assert.Equal(2, viewModel.MediaDownload.PlaylistVideos.Count);
+            Assert.Equal(2, viewModel.MediaDownload.SelectedPlaylistVideoCount);
+            Assert.Contains("2 vidéo(s) chargée(s)", viewModel.MediaDownload.MediaStatus);
+
+            viewModel.MediaDownload.DeselectAllPlaylistVideosCommand.Execute(null);
+            Assert.Equal(0, viewModel.MediaDownload.SelectedPlaylistVideoCount);
+            Assert.False(viewModel.MediaDownload.DownloadPlaylistCommand.CanExecute(null));
+
+            viewModel.MediaDownload.SelectAllPlaylistVideosCommand.Execute(null);
+            Assert.Equal(2, viewModel.MediaDownload.SelectedPlaylistVideoCount);
+            Assert.True(viewModel.MediaDownload.DownloadPlaylistCommand.CanExecute(null));
+        }
+        finally
+        {
+            await viewModel.StopAsync();
+        }
+    }
+
+    [Fact]
+    public async Task MainViewModel_AiRequestWithPlaylistLinkHandsOffToMediaDownloader()
+    {
+        using var httpClient = new HttpClient();
+        var viewModel = CreateMainViewModel(
+            [new RssAtomCatalogSource(httpClient)],
+            new RecordingTorrentService(),
+            httpClient,
+            new AvailableMediaCatalog());
+
+        try
+        {
+            viewModel.AiPrompt = "Télécharge cette playlist : https://youtube.com/playlist?list=PLh_6Ban_akQWfoMaSGgAkfyuKYrwUMdUI";
+            await viewModel.AskLocalAiCommand.ExecuteAsync(null);
+
+            Assert.Equal(1, viewModel.SelectedTabIndex);
+            Assert.True(viewModel.MediaDownload.IsPlaylistMode);
+            Assert.Equal(2, viewModel.MediaDownload.PlaylistVideos.Count);
+            Assert.Contains("transmis au téléchargeur", viewModel.AiResponse);
+        }
+        finally
+        {
+            await viewModel.StopAsync();
+        }
+    }
+
+    [Fact]
     public async Task MainViewModel_LoadsLocalRssAndRoutesHttpAndMagnetLinks()
     {
         const string feed = """
@@ -202,12 +264,17 @@ public sealed class CatalogEndToEndTests
         {
             DownloadDirectory = Path.Combine(Path.GetTempPath(), $"HyperFetch.Tests.{Guid.NewGuid():N}")
         };
+        var catalog = mediaCatalog ?? new UnusedMediaCatalog();
         var mediaDownload = new MediaDownloadViewModel(
-            mediaCatalog ?? new UnusedMediaCatalog(),
+            catalog,
             new UnusedDownloadService(),
             new UnusedVideoStreamProvider(),
             new UnusedAudioStreamProvider(),
             new UnusedFfmpegRunner(),
+            new PlaylistMp3Service(
+                catalog,
+                new UnusedPlaylistAudioDownloader(),
+                new FfmpegMp3Converter("ffmpeg.exe", new UnusedFfmpegRunner())),
             NullLogger<MediaDownloadViewModel>.Instance);
 
         return new MainViewModel(
@@ -430,8 +497,11 @@ public sealed class CatalogEndToEndTests
             MediaSource source,
             [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)
         {
-            await Task.CompletedTask;
-            yield break;
+            cancellationToken.ThrowIfCancellationRequested();
+            yield return new MediaItem("abcdefghijk", "First playlist video", "Test artist", TimeSpan.FromMinutes(1), null);
+            await Task.Yield();
+            cancellationToken.ThrowIfCancellationRequested();
+            yield return new MediaItem("lmnopqrstuv", "Second playlist video", "Test artist", TimeSpan.FromMinutes(2), null);
         }
     }
 
@@ -462,6 +532,15 @@ public sealed class CatalogEndToEndTests
         public Task RunAsync(
             string executablePath,
             IReadOnlyList<string> arguments,
+            CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+    }
+
+    private sealed class UnusedPlaylistAudioDownloader : IPlaylistAudioDownloader
+    {
+        public Task DownloadAudioAsync(
+            MediaItem video,
+            string destinationPath,
             CancellationToken cancellationToken) =>
             throw new NotSupportedException();
     }

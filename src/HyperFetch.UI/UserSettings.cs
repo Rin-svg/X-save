@@ -12,14 +12,20 @@ public sealed record UserSettings
         WriteIndented = true
     };
 
-    public string DownloadDirectory { get; init; } = Path.Combine(
+    public string DownloadDirectory { get; set; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
         "Downloads",
         "HyperFetch");
 
-    public int MaxConcurrentDownloads { get; init; } = 2;
+    public string TorrentDestinationDirectory { get; set; } = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+        "Downloads",
+        "HyperFetch",
+        "Torrents");
 
-    public int MaxConnections { get; init; } = 8;
+    public int MaxConcurrentDownloads { get; set; } = 2;
+
+    public int MaxConnections { get; set; } = 8;
 
     public int GlobalMaxDownloadMegabytesPerSecond { get; set; }
 
@@ -75,6 +81,7 @@ public sealed record UserSettings
     private void Validate()
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(DownloadDirectory);
+        ArgumentException.ThrowIfNullOrWhiteSpace(TorrentDestinationDirectory);
         if (MaxConcurrentDownloads is < 1 or > 32)
         {
             throw new InvalidDataException("MaxConcurrentDownloads doit être compris entre 1 et 32.");
@@ -99,5 +106,6 @@ public sealed record UserSettings
         ArgumentException.ThrowIfNullOrWhiteSpace(OllamaModel);
 
         _ = Path.GetFullPath(DownloadDirectory);
+        _ = Path.GetFullPath(TorrentDestinationDirectory);
     }
 }

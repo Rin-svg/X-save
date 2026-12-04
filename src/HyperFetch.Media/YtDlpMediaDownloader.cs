@@ -35,7 +35,7 @@ public sealed class YtDlpMediaDownloader
         ArgumentException.ThrowIfNullOrWhiteSpace(url);
         var output = await RunAsync(
             url,
-            ["--dump-single-json", "--no-playlist", "--no-warnings"],
+            ["--dump-single-json", "--no-playlist", "--no-warnings", url],
             cancellationToken).ConfigureAwait(false);
 
         using var document = JsonDocument.Parse(output);

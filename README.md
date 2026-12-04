@@ -217,7 +217,7 @@ Par conséquent :
 - [ ] Annulation : les fichiers temporaires sont supprimés.
 - [ ] Les erreurs d'extraction produisent un message exploitable (et un journal complet), jamais un plantage.
 
-**Avancement J3 (environ 90 %) :** extraction des métadonnées et des flux YouTube, validation des URL, sélection des pistes, téléchargement via le moteur HTTP J1, conversion des playlists en MP3 avec métadonnées, téléchargement vidéo et fusion audio/vidéo par FFmpeg. L'écran « YouTube / Média » permet de coller un lien, voir la miniature et la durée, choisir le dossier, le format/débit audio et la résolution vidéo, puis télécharger les sélections. Big Buck Bunny (Blender Foundation) a été récupéré via YouTube en MP4 144p, fusionné avec FFmpeg et décodé sans erreur ; une conversion MP3 réelle a également réussi. Restent la validation manuelle d'une playlist et les vérifications de bout en bout des cas d'échec/annulation.
+**Avancement J3 (environ 90 %) :** extraction des métadonnées et des flux YouTube, validation des URL, sélection des pistes, téléchargement via le moteur HTTP J1, conversion des playlists en MP3 avec métadonnées, téléchargement vidéo et fusion audio/vidéo par FFmpeg. L’onglet « Médias » accepte maintenant les URL de playlist : liste virtualisée, sélection/désélection des vidéos, dossier de sortie, débits MP3 128/192/256/320 kbit/s, progression et annulation. Un lien YouTube envoyé dans l’onglet IA est transmis au téléchargeur ; le téléchargement reste explicite après sélection des pistes. Big Buck Bunny (Blender Foundation) a été récupéré via YouTube en MP4 144p, fusionné avec FFmpeg et décodé sans erreur ; les tests de workflow playlist passent. Restent la validation manuelle d'une playlist de 10 titres et les vérifications de bout en bout des cas d'échec/annulation.
 
 ### Jalon 4 — Catalogue de repacks (sources externes)
 
@@ -251,7 +251,9 @@ Par conséquent :
 - [ ] L'historique survit à un redémarrage et à une fermeture brutale.
 - [ ] Le script d'audit des motifs dangereux ne remonte aucune alerte non justifiée.
 
-**Avancement J5 (premier incrément) :** les téléchargements HTTP terminés sont enregistrés dans une base SQLite persistante ; l’écran Historique permet de rechercher par URL ou chemin, relancer un téléchargement et ouvrir son dossier. Des tests vérifient la recherche, l’ordre chronologique, le rejet des entrées invalides et la lecture après réouverture de la base. La limitation de débit partagée, la planification, l’historique des torrents et médias, les notifications, l’audit et la publication restent à réaliser.
+**Avancement J5 (premier incrément) :** les téléchargements HTTP terminés sont enregistrés dans une base SQLite persistante ; l’écran Historique permet de rechercher par URL ou chemin, relancer un téléchargement et ouvrir son dossier. Des tests vérifient la recherche, l’ordre chronologique, le rejet des entrées invalides et la lecture après réouverture de la base. La limitation de débit partagée, la planification, l’historique des torrents et médias, les notifications et l’audit final restent à réaliser.
+
+**X-Save 1.1.0 :** la file HTTP permet de choisir une priorité (haute, normale ou basse) pour chaque téléchargement en attente ; les éléments sont lancés par priorité, en conservant l’ordre d’arrivée à priorité égale. L’onglet Paramètres centralise les dossiers, les limites de transfert, DHT/PEX et la configuration Ollama ; les réglages sont enregistrés explicitement et les options nécessitant un redémarrage sont signalées. L’onglet Médias permet aussi de charger une playlist YouTube, sélectionner ses vidéos et les convertir en MP3 au débit choisi. J3 reste en cours : les validations manuelles de playlist, d’annulation et des cas d’échec restent à compléter.
 
 ---
 

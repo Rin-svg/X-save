@@ -5,6 +5,13 @@ using HyperFetch.Core.Downloads;
 
 namespace HyperFetch.UI.ViewModels;
 
+public enum DownloadPriority
+{
+    Basse,
+    Normale,
+    Haute
+}
+
 public partial class DownloadEntryViewModel(DownloadRequest request) : ObservableObject
 {
     public DownloadRequest Request { get; } = request;
@@ -18,6 +25,9 @@ public partial class DownloadEntryViewModel(DownloadRequest request) : Observabl
 
     [ObservableProperty]
     private string status = "En attente";
+
+    [ObservableProperty]
+    private DownloadPriority priority = DownloadPriority.Normale;
 
     [ObservableProperty]
     private string error = string.Empty;
@@ -42,9 +52,13 @@ public partial class DownloadEntryViewModel(DownloadRequest request) : Observabl
 
     private readonly Queue<(long Timestamp, long Bytes)> _speedSamples = [];
 
+    public bool CanChangePriority => Status is "En attente" or "En pause";
+
     partial void OnBytesReceivedChanged(long value) => OnPropertyChanged(nameof(Size));
 
     partial void OnTotalBytesChanged(long? value) => OnPropertyChanged(nameof(Size));
+
+    partial void OnStatusChanged(string value) => OnPropertyChanged(nameof(CanChangePriority));
 
     public string Size => TotalBytes is > 0
         ? $"{FormatBytes(BytesReceived)} / {FormatBytes(TotalBytes.Value)}"

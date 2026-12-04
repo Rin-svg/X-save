@@ -6,16 +6,24 @@ public sealed class PlaylistMp3Service
 {
     private readonly IMediaCatalog _catalog;
     private readonly IPlaylistAudioDownloader _downloader;
-    private readonly FfmpegMp3Converter _converter;
+    private readonly Func<FfmpegMp3Converter> _converterFactory;
 
     public PlaylistMp3Service(
         IMediaCatalog catalog,
         IPlaylistAudioDownloader downloader,
         FfmpegMp3Converter converter)
+        : this(catalog, downloader, () => converter)
+    {
+    }
+
+    public PlaylistMp3Service(
+        IMediaCatalog catalog,
+        IPlaylistAudioDownloader downloader,
+        Func<FfmpegMp3Converter> converterFactory)
     {
         _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
         _downloader = downloader ?? throw new ArgumentNullException(nameof(downloader));
-        _converter = converter ?? throw new ArgumentNullException(nameof(converter));
+        _converterFactory = converterFactory ?? throw new ArgumentNullException(nameof(converterFactory));
     }
 
     public async Task<IReadOnlyList<PlaylistMp3Conversion>> ConvertSelectedAsync(
@@ -23,7 +31,8 @@ public sealed class PlaylistMp3Service
         IReadOnlySet<string> selectedVideoIds,
         string destinationDirectory,
         int bitrateKbps,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        IProgress<PlaylistMp3Progress>? progress = null)
     {
         ArgumentNullException.ThrowIfNull(playlist);
         ArgumentNullException.ThrowIfNull(selectedVideoIds);
@@ -55,12 +64,22 @@ public sealed class PlaylistMp3Service
             }
 
             foundVideoIds.Add(video.Id);
-            conversions.Add(await ConvertOneAsync(
+            progress?.Report(new PlaylistMp3Progress(
+                video, conversions.Count, selectedVideoIds.Count, "Téléchargement et conversion…"));
+            var conversion = await ConvertOneAsync(
                 video,
                 playlistIndex,
                 destinationDirectory,
                 bitrateKbps,
-                cancellationToken).ConfigureAwait(false));
+                cancellationToken).ConfigureAwait(false);
+            conversions.Add(conversion);
+            progress?.Report(new PlaylistMp3Progress(
+                video,
+                conversions.Count,
+                selectedVideoIds.Count,
+                conversion.Succeeded ? "Terminé" : "Échec",
+                conversion.FilePath,
+                conversion.Error));
         }
 
         var missingSelections = selectedVideoIds.Except(foundVideoIds, StringComparer.Ordinal).ToArray();
@@ -87,7 +106,7 @@ public sealed class PlaylistMp3Service
         {
             await _downloader.DownloadAudioAsync(video, temporaryAudioPath, cancellationToken)
                 .ConfigureAwait(false);
-            var filePath = await _converter.ConvertAsync(
+            var filePath = await _converterFactory().ConvertAsync(
                 temporaryAudioPath,
                 destinationDirectory,
                 $"{playlistIndex:000} - {video.Title}",

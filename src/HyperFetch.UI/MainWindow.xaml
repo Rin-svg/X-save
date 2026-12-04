@@ -467,7 +467,7 @@
                                           Grid.Row="1" ItemsSource="{Binding Downloads}"
                                           SelectedItem="{Binding SelectedDownload}"
                                           AutoGenerateColumns="False"
-                                          IsReadOnly="True" CanUserAddRows="False"
+                                          IsReadOnly="False" CanUserAddRows="False"
                                           CanUserSortColumns="True"
                                           SelectionMode="Single"
                                           EnableRowVirtualization="True"
@@ -479,8 +479,11 @@
                                     <DataGrid.Columns>
                                         <DataGridTextColumn Header="FICHIER"
                                                             Binding="{Binding FileName}"
+                                                            IsReadOnly="True"
                                                             Width="2.1*" />
-                                        <DataGridTemplateColumn Header="PROGRESSION" Width="1.3*">
+                                        <DataGridTemplateColumn Header="PROGRESSION"
+                                                                IsReadOnly="True"
+                                                                Width="1.3*">
                                             <DataGridTemplateColumn.CellTemplate>
                                                 <DataTemplate>
                                                     <StackPanel VerticalAlignment="Center">
@@ -496,20 +499,35 @@
                                         </DataGridTemplateColumn>
                                         <DataGridTextColumn Header="TAILLE"
                                                             Binding="{Binding Size}"
+                                                            IsReadOnly="True"
                                                             Width="1.1*" />
                                         <DataGridTextColumn Header="VITESSE"
                                                             Binding="{Binding Speed}"
+                                                            IsReadOnly="True"
                                                             Width="1.1*" />
                                         <DataGridTextColumn Header="CONNEXION"
                                                             Binding="{Binding ConnectionMode}"
+                                                            IsReadOnly="True"
                                                             Width="1.7*" />
                                         <DataGridTextColumn Header="ÉTAT"
                                                             Binding="{Binding Status}"
+                                                            IsReadOnly="True"
                                                             Width="1.1*" />
+                                        <DataGridTemplateColumn Header="PRIORITÉ" Width="1.1*">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <ComboBox ItemsSource="{Binding DataContext.DownloadPriorities, RelativeSource={RelativeSource AncestorType={x:Type DataGrid}}}"
+                                                              SelectedItem="{Binding Priority, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                              IsEnabled="{Binding CanChangePriority}"
+                                                              VerticalAlignment="Center"
+                                                              ToolTip="La priorité s'applique aux téléchargements en attente." />
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
                                     </DataGrid.Columns>
                                 </DataGrid>
                                 <Border Grid.Row="2" Style="{StaticResource CardSurface}"
-                                        Padding="12,9" Margin="0,10,0,0">
+                                        Padding="10,6" Margin="0,8,0,0">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
@@ -518,23 +536,16 @@
                                         <StackPanel>
                                             <TextBlock Text="{Binding SelectedDownload.Request.Source, TargetNullValue=Aucun téléchargement sélectionné}"
                                                        Foreground="{StaticResource TextSecondaryBrush}"
-                                                       FontSize="10" TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Text="{Binding SelectedDownload.FilePath}"
-                                                       Foreground="{StaticResource TextPrimaryBrush}" FontSize="10"
-                                                       Margin="0,4,0,0"
-                                                       TextTrimming="CharacterEllipsis" />
+                                                       FontSize="10" TextTrimming="CharacterEllipsis"
+                                                       ToolTip="{Binding SelectedDownload.FilePath}" />
                                         </StackPanel>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center"
                                                     Margin="14,0,0,0">
                                             <TextBlock Text="{Binding SelectedDownload.Status, TargetNullValue=État}"
                                                        FontWeight="SemiBold" HorizontalAlignment="Right" />
-                                            <TextBlock Text="{Binding SelectedDownload.ConnectionMode, TargetNullValue=Mode de connexion}"
-                                                       Foreground="{StaticResource TextSecondaryBrush}"
-                                                       FontSize="10" Margin="0,4,0,0"
-                                                       HorizontalAlignment="Right" />
                                             <TextBlock Text="{Binding SelectedDownload.RemainingTime, TargetNullValue=—}"
                                                        Foreground="{StaticResource TextSecondaryBrush}"
-                                                       FontSize="10" Margin="0,4,0,0"
+                                                       FontSize="10" Margin="0,3,0,0"
                                                        HorizontalAlignment="Right" />
                                         </StackPanel>
                                     </Grid>
@@ -543,7 +554,7 @@
                         </Grid>
                     </TabItem>
 
-                    <TabItem Header="YouTube / Facebook / TikTok">
+                    <TabItem Header="Médias">
                         <Grid Margin="0,14,0,0">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
@@ -573,6 +584,16 @@
                             </Border>
 
                             <Grid Grid.Row="1" Margin="0,0,0,12">
+                                <Grid.Style>
+                                    <Style TargetType="{x:Type Grid}">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding MediaDownload.IsPlaylistMode}" Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Grid.Style>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="130" />
                                     <ColumnDefinition Width="*" />
@@ -613,7 +634,77 @@
                                 </StackPanel>
                             </Grid>
 
+                            <Border Grid.Row="1" Padding="12" Margin="0,0,0,12">
+                                <Border.Style>
+                                    <Style TargetType="{x:Type Border}" BasedOn="{StaticResource CardSurface}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding MediaDownload.IsPlaylistMode}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding MediaDownload.SelectedPlaylistVideoCount, StringFormat={}{0} vidéo(s) sélectionnée(s)}"
+                                               FontWeight="SemiBold" VerticalAlignment="Center" />
+                                    <Grid Grid.Row="1" Grid.ColumnSpan="2" Margin="0,10,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox Style="{StaticResource SurfaceTextBox}"
+                                                 Padding="9,6"
+                                                 Text="{Binding MediaDownload.DestinationDirectory, UpdateSourceTrigger=PropertyChanged}"
+                                                 ToolTip="{Binding MediaDownload.DestinationDirectory}" />
+                                        <Button Grid.Column="1" Style="{StaticResource ActionButton}"
+                                                Padding="9,6" Margin="7,0,0,0"
+                                                Command="{Binding MediaDownload.BrowseDestinationCommand}"
+                                                Content="Dossier" />
+                                    </Grid>
+                                    <StackPanel Grid.Row="2" Grid.ColumnSpan="2"
+                                                Orientation="Horizontal" Margin="0,8,0,0">
+                                        <Button Style="{StaticResource ActionButton}"
+                                                Padding="8,6" Margin="0,0,6,0"
+                                                Command="{Binding MediaDownload.SelectAllPlaylistVideosCommand}"
+                                                Content="Tout sélectionner" />
+                                        <Button Style="{StaticResource ActionButton}"
+                                                Padding="8,6"
+                                                Command="{Binding MediaDownload.DeselectAllPlaylistVideosCommand}"
+                                                Content="Tout désélectionner" />
+                                        <TextBlock Text="MP3" VerticalAlignment="Center"
+                                                   Margin="12,0,6,0"
+                                                   Foreground="{StaticResource TextSecondaryBrush}" />
+                                        <ComboBox Width="82" VerticalContentAlignment="Center"
+                                                  ItemsSource="{Binding MediaDownload.PlaylistBitrates}"
+                                                  SelectedItem="{Binding MediaDownload.SelectedPlaylistBitrate}" />
+                                        <TextBlock Text="kbit/s" VerticalAlignment="Center"
+                                                   Margin="5,0,0,0"
+                                                   Foreground="{StaticResource TextSecondaryBrush}" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+
                             <Grid Grid.Row="2">
+                                <Grid.Style>
+                                    <Style TargetType="{x:Type Grid}">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding MediaDownload.IsPlaylistMode}" Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Grid.Style>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="12" />
@@ -727,6 +818,48 @@
                                 </Border>
                             </Grid>
 
+                            <DataGrid x:Name="PlaylistVideosGrid" Grid.Row="2"
+                                      ItemsSource="{Binding MediaDownload.PlaylistVideos}"
+                                      AutoGenerateColumns="False"
+                                      CanUserAddRows="False"
+                                      CanUserSortColumns="True"
+                                      EnableRowVirtualization="True"
+                                      VirtualizingPanel.IsVirtualizing="True"
+                                      VirtualizingPanel.VirtualizationMode="Recycling"
+                                      ScrollViewer.CanContentScroll="True">
+                                <DataGrid.Style>
+                                    <Style TargetType="{x:Type DataGrid}"
+                                           BasedOn="{StaticResource {x:Type DataGrid}}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding MediaDownload.IsPlaylistMode}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </DataGrid.Style>
+                                <DataGrid.Columns>
+                                    <DataGridCheckBoxColumn Header="INCLURE"
+                                                            Binding="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}"
+                                                            Width="75" />
+                                    <DataGridTextColumn Header="VIDÉO"
+                                                        Binding="{Binding Title}"
+                                                        IsReadOnly="True" Width="2*" />
+                                    <DataGridTextColumn Header="DURÉE"
+                                                        Binding="{Binding Duration}"
+                                                        IsReadOnly="True" Width="110" />
+                                    <DataGridTextColumn Header="ÉTAT"
+                                                        Binding="{Binding Status}"
+                                                        IsReadOnly="True" Width="150">
+                                        <DataGridTextColumn.ElementStyle>
+                                            <Style TargetType="{x:Type TextBlock}">
+                                                <Setter Property="ToolTip" Value="{Binding Error}" />
+                                            </Style>
+                                        </DataGridTextColumn.ElementStyle>
+                                    </DataGridTextColumn>
+                                </DataGrid.Columns>
+                            </DataGrid>
+
                             <Grid Grid.Row="3" Margin="0,12,0,0">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
@@ -737,9 +870,54 @@
                                            FontSize="10" VerticalAlignment="Center"
                                            TextTrimming="CharacterEllipsis" />
                                 <Button x:Name="MediaDownloadButton" Grid.Column="1"
-                                        Style="{StaticResource PrimaryButton}"
                                         Command="{Binding MediaDownload.DownloadSelectedCommand}"
-                                        Content="Télécharger la sélection" />
+                                        Content="Télécharger la sélection">
+                                    <Button.Style>
+                                        <Style TargetType="{x:Type Button}" BasedOn="{StaticResource PrimaryButton}">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding MediaDownload.IsPlaylistMode}" Value="True">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                                <Button Grid.Column="1"
+                                        Command="{Binding MediaDownload.DownloadPlaylistCommand}"
+                                        Content="{Binding MediaDownload.SelectedPlaylistVideoCount, StringFormat=Télécharger {0} piste(s) en MP3}">
+                                    <Button.Style>
+                                        <Style TargetType="{x:Type Button}" BasedOn="{StaticResource PrimaryButton}">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding MediaDownload.IsPlaylistMode}" Value="True">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding MediaDownload.IsBusy}" Value="True">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                                <Button Grid.Column="1"
+                                        Command="{Binding MediaDownload.CancelPlaylistCommand}"
+                                        Content="Annuler">
+                                    <Button.Style>
+                                        <Style TargetType="{x:Type Button}" BasedOn="{StaticResource ActionButton}">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <MultiDataTrigger>
+                                                    <MultiDataTrigger.Conditions>
+                                                        <Condition Binding="{Binding MediaDownload.IsPlaylistMode}" Value="True" />
+                                                        <Condition Binding="{Binding MediaDownload.IsBusy}" Value="True" />
+                                                    </MultiDataTrigger.Conditions>
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </MultiDataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
                             </Grid>
                         </Grid>
                     </TabItem>
@@ -797,32 +975,10 @@
                                                 Command="{Binding RefreshTorrentsCommand}"
                                                 Content="Actualiser" />
                                     </Grid>
-                                    <StackPanel Grid.Row="2" Margin="2,10,0,0"
-                                                Orientation="Horizontal">
-                                        <CheckBox Content="DHT"
-                                                  IsChecked="{Binding EnableDht, UpdateSourceTrigger=PropertyChanged}"
-                                                  Foreground="{StaticResource TextPrimaryBrush}"
-                                                  Margin="0,0,18,0" />
-                                        <CheckBox Content="PEX (échange de pairs)"
-                                                  IsChecked="{Binding EnablePeerExchange, UpdateSourceTrigger=PropertyChanged}"
-                                                  Foreground="{StaticResource TextPrimaryBrush}" />
-                                        <TextBlock Text="Limite globale"
-                                                   Foreground="{StaticResource TextSecondaryBrush}"
-                                                   FontSize="10" VerticalAlignment="Center"
-                                                   Margin="18,0,6,0" />
-                                        <TextBox Width="58"
-                                                 Style="{StaticResource SurfaceTextBox}"
-                                                 Text="{Binding GlobalMaxDownloadMegabytesPerSecond, UpdateSourceTrigger=PropertyChanged}"
-                                                 ToolTip="Limite de téléchargement globale en Mo/s (0 = illimité)" />
-                                        <TextBlock Text="Mo/s"
-                                                   Foreground="{StaticResource TextSecondaryBrush}"
-                                                   FontSize="10" VerticalAlignment="Center"
-                                                   Margin="6,0,0,0" />
-                                        <TextBlock Text="Réglages appliqués aux nouveaux torrents"
-                                                   Foreground="{StaticResource TextSecondaryBrush}"
-                                                   FontSize="10" VerticalAlignment="Center"
-                                                   Margin="18,0,0,0" />
-                                    </StackPanel>
+                                    <TextBlock Grid.Row="2" Margin="2,10,0,0"
+                                       Text="La destination se mémorise avec Enregistrer dans Paramètres; DHT, PEX et les limites s’y règlent."
+                                               Foreground="{StaticResource TextSecondaryBrush}"
+                                               FontSize="10" />
                                 </Grid>
                             </Border>
 
@@ -842,10 +998,10 @@
                                                         Binding="{Binding Progress, StringFormat={}{0:0.0}%}"
                                                         Width="1.1*" />
                                     <DataGridTextColumn Header="RÉCEPTION"
-                                                        Binding="{Binding DownloadRate, StringFormat={}{0:N0} o/s}"
+                                                        Binding="{Binding DownloadRate, Converter={StaticResource ByteRateConverter}}"
                                                         Width="1.1*" />
                                     <DataGridTextColumn Header="ENVOI"
-                                                        Binding="{Binding UploadRate, StringFormat={}{0:N0} o/s}"
+                                                        Binding="{Binding UploadRate, Converter={StaticResource ByteRateConverter}}"
                                                         Width="1.1*" />
                                     <DataGridTextColumn Header="RATIO"
                                                         Binding="{Binding Ratio, StringFormat={}{0:0.00}}"
@@ -891,10 +1047,10 @@
                                             <DataGridTextColumn Header="CLIENT"
                                                                 Binding="{Binding Client}" Width="2*" />
                                             <DataGridTextColumn Header="RÉCEPTION"
-                                                                Binding="{Binding DownloadRate, StringFormat={}{0:N0} o/s}"
+                                                                Binding="{Binding DownloadRate, Converter={StaticResource ByteRateConverter}}"
                                                                 Width="1*" />
                                             <DataGridTextColumn Header="ENVOI"
-                                                                Binding="{Binding UploadRate, StringFormat={}{0:N0} o/s}"
+                                                                Binding="{Binding UploadRate, Converter={StaticResource ByteRateConverter}}"
                                                                 Width="1*" />
                                         </DataGrid.Columns>
                                     </DataGrid>
@@ -957,20 +1113,10 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0">
-                                    <Grid Margin="0,0,0,8">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="180" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBox Style="{StaticResource SurfaceTextBox}"
-                                                 Text="{Binding OllamaBaseUrl, UpdateSourceTrigger=PropertyChanged}"
-                                                 ToolTip="Adresse du serveur Ollama" />
-                                        <TextBox Grid.Column="1"
-                                                 Style="{StaticResource SurfaceTextBox}"
-                                                 Margin="8,0,0,0"
-                                                 Text="{Binding OllamaModel, UpdateSourceTrigger=PropertyChanged}"
-                                                 ToolTip="Modèle Ollama" />
-                                    </Grid>
+                                    <TextBlock Text="Collez un lien YouTube dans votre demande : l’application le transmettra au téléchargeur. Choisissez les pistes et confirmez dans l’onglet Médias. Ollama se configure dans Paramètres."
+                                               Foreground="{StaticResource TextSecondaryBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,0,0,8" />
                                     <TextBox Style="{StaticResource SurfaceTextBox}"
                                              Text="{Binding AiPrompt, UpdateSourceTrigger=PropertyChanged}"
                                              ToolTip="Question envoyée à Ollama"
@@ -979,12 +1125,18 @@
                                              TextWrapping="Wrap"
                                              VerticalScrollBarVisibility="Auto" />
                                 </StackPanel>
-                                <Button Grid.Column="1"
-                                        Style="{StaticResource PrimaryButton}"
-                                        Command="{Binding AskLocalAiCommand}"
-                                        Margin="10,0,0,0"
-                                        VerticalAlignment="Top"
-                                        Content="Envoyer à Ollama" />
+                                <StackPanel Grid.Column="1" Margin="10,0,0,0">
+                                    <Button Style="{StaticResource PrimaryButton}"
+                                            Command="{Binding AskLocalAiCommand}"
+                                            VerticalAlignment="Top"
+                                            Content="Envoyer à Ollama"
+                                            ToolTip="Si le message contient un lien vidéo ou une playlist YouTube, le transmet directement au téléchargeur." />
+                                    <Button Style="{StaticResource ActionButton}"
+                                            Command="{Binding OpenMediaFromAiPromptCommand}"
+                                            Margin="0,8,0,0"
+                                            VerticalAlignment="Top"
+                                            Content="Ouvrir lien vidéo / playlist" />
+                                </StackPanel>
                             </Grid>
                             <Border Grid.Row="1"
                                     Style="{StaticResource CardSurface}"
@@ -997,6 +1149,153 @@
                                 </ScrollViewer>
                             </Border>
                         </Grid>
+                    </TabItem>
+                    <TabItem Header="Paramètres">
+                        <ScrollViewer Margin="0,14,0,0"
+                                      VerticalScrollBarVisibility="Auto">
+                            <StackPanel>
+                                <TextBlock Text="PARAMÈTRES DE X-SAVE"
+                                           FontSize="10" FontWeight="Bold"
+                                           Foreground="{StaticResource AccentBrush}" />
+                                <TextBlock Text="Configurez le dossier, les limites de transfert, le réseau torrent et l’IA locale."
+                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                           Margin="0,5,0,13" />
+
+                                <Border Style="{StaticResource CardSurface}"
+                                        Padding="14" Margin="0,0,0,10">
+                                    <StackPanel>
+                                        <TextBlock Text="DOSSIER DE TÉLÉCHARGEMENT"
+                                                   FontSize="9" FontWeight="Bold"
+                                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                                   Margin="0,0,0,8" />
+                                        <Grid>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                            </Grid.RowDefinitions>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox x:Name="DownloadDirectoryInput"
+                                                     Grid.Row="0" Grid.Column="0"
+                                                     Style="{StaticResource SurfaceTextBox}"
+                                                     Text="{Binding DownloadDirectory, UpdateSourceTrigger=PropertyChanged}" />
+                                            <Button Grid.Row="0" Grid.Column="1"
+                                                    Style="{StaticResource ActionButton}"
+                                                    Margin="8,0,0,0"
+                                                    Command="{Binding BrowseDownloadDirectoryCommand}"
+                                                    Content="Parcourir" />
+                                            <TextBlock Grid.Row="1" Grid.ColumnSpan="2"
+                                                       Text="Dossier BitTorrent"
+                                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                                       FontSize="10" Margin="0,10,0,5" />
+                                            <TextBox x:Name="TorrentDestinationInput"
+                                                     Grid.Row="2" Grid.Column="0"
+                                                     Style="{StaticResource SurfaceTextBox}"
+                                                     Text="{Binding TorrentDestinationDirectory, UpdateSourceTrigger=PropertyChanged}" />
+                                            <Button Grid.Row="2" Grid.Column="1"
+                                                    Style="{StaticResource ActionButton}"
+                                                    Margin="8,0,0,0"
+                                                    Command="{Binding BrowseTorrentDestinationCommand}"
+                                                    Content="Parcourir" />
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Style="{StaticResource CardSurface}"
+                                        Padding="14" Margin="0,0,0,10">
+                                    <StackPanel>
+                                        <TextBlock Text="TRANSFERTS ET RÉSEAU"
+                                                   FontSize="9" FontWeight="Bold"
+                                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                                   Margin="0,0,0,8" />
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="18" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                            </Grid.RowDefinitions>
+                                            <StackPanel Grid.Column="0">
+                                                <TextBlock Text="Téléchargements simultanés"
+                                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                                           FontSize="10" TextWrapping="Wrap"
+                                                           Margin="0,0,0,5" />
+                                                <TextBox Style="{StaticResource SurfaceTextBox}"
+                                                         Text="{Binding MaxConcurrentDownloadsText, UpdateSourceTrigger=PropertyChanged}" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2">
+                                                <TextBlock Text="Connexions par téléchargement"
+                                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                                           FontSize="10" TextWrapping="Wrap"
+                                                           Margin="0,0,0,5" />
+                                                <TextBox Style="{StaticResource SurfaceTextBox}"
+                                                         Text="{Binding MaxConnectionsText, UpdateSourceTrigger=PropertyChanged}" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,10,0,0">
+                                                <TextBlock Text="Limite globale (Mo/s, 0 = illimitée)"
+                                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                                           FontSize="10" TextWrapping="Wrap"
+                                                           Margin="0,0,0,5" />
+                                                <TextBox Style="{StaticResource SurfaceTextBox}"
+                                                         Text="{Binding GlobalMaxDownloadMegabytesPerSecondText, UpdateSourceTrigger=PropertyChanged}" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Row="1" Grid.Column="2"
+                                                        Orientation="Horizontal"
+                                                        VerticalAlignment="Bottom"
+                                                        Margin="0,10,0,4">
+                                                <CheckBox Content="DHT"
+                                                          IsChecked="{Binding EnableDht}"
+                                                          Foreground="{StaticResource TextPrimaryBrush}"
+                                                          Margin="0,0,18,0" />
+                                                <CheckBox Content="PEX"
+                                                          IsChecked="{Binding EnablePeerExchange}"
+                                                          Foreground="{StaticResource TextPrimaryBrush}" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Style="{StaticResource CardSurface}"
+                                        Padding="14" Margin="0,0,0,10">
+                                    <StackPanel>
+                                        <TextBlock Text="IA LOCALE (OLLAMA)"
+                                                   FontSize="9" FontWeight="Bold"
+                                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                                   Margin="0,0,0,8" />
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="180" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox Style="{StaticResource SurfaceTextBox}"
+                                                     Text="{Binding OllamaBaseUrl, UpdateSourceTrigger=PropertyChanged}"
+                                                     ToolTip="Adresse du serveur Ollama" />
+                                            <TextBox Grid.Column="1"
+                                                     Style="{StaticResource SurfaceTextBox}"
+                                                     Margin="8,0,0,0"
+                                                     Text="{Binding OllamaModel, UpdateSourceTrigger=PropertyChanged}"
+                                                     ToolTip="Modèle Ollama" />
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+
+                                <TextBlock Text="Les dossiers, la limite globale et DHT/PEX s’appliquent immédiatement. Le nombre de téléchargements/connexions simultanés et Ollama prennent effet après redémarrage."
+                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                           FontSize="10" TextWrapping="Wrap"
+                                           Margin="2,0,2,10" />
+                                <Button x:Name="SaveSettingsButton"
+                                        Style="{StaticResource PrimaryButton}"
+                                        Command="{Binding SaveSettingsCommand}"
+                                        HorizontalAlignment="Right"
+                                        Content="Enregistrer les paramètres" />
+                            </StackPanel>
+                        </ScrollViewer>
                     </TabItem>
                     <TabItem Header="Historique">
                         <Grid Margin="0,14,0,0">

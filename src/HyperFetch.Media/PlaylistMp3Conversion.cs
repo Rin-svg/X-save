@@ -9,3 +9,11 @@ public sealed record PlaylistMp3Conversion(
 {
     public bool Succeeded => FilePath is not null;
 }
+
+public sealed record PlaylistMp3Progress(
+    MediaItem Video,
+    int Completed,
+    int Total,
+    string Status,
+    string? FilePath = null,
+    Exception? Error = null);
