@@ -1,4 +1,4 @@
-﻿using HyperFetch.Core.Downloads;
+using HyperFetch.Core.Downloads;
 
 namespace HyperFetch.UI.ViewModels;
 
