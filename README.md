@@ -1,4 +1,4 @@
-# HyperFetch (dépôt GitHub : X-save)
+# X-Save (dépôt GitHub : Rin-svg/X-save)
 
 > *Nom de travail : à renommer librement avant la première publication.*
 

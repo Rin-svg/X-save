@@ -1,7 +1,7 @@
 <Window x:Class="HyperFetch.UI.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="HyperFetch"
+        Title="X-Save"
         Width="980"
         Height="580"
         MinWidth="900"
@@ -115,7 +115,7 @@
                     </Border>
 
                     <StackPanel VerticalAlignment="Center" Margin="11,0,0,0">
-                        <TextBlock Text="HYPERFETCH" FontSize="14" FontWeight="Bold" />
+                        <TextBlock Text="X-SAVE" FontSize="14" FontWeight="Bold" />
                         <TextBlock Text="SIGNAL DE TRANSFERT" FontSize="8"
                                    FontFamily="Consolas"
                                    Foreground="{StaticResource TextSecondaryBrush}"
@@ -1112,7 +1112,7 @@
                            Foreground="{StaticResource TextSecondaryBrush}"
                            FontSize="10" VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis" />
-                <TextBlock DockPanel.Dock="Right" Text="HYPERFETCH  •  TRANSFERTS INTELLIGENTS"
+                <TextBlock DockPanel.Dock="Right" Text="X-SAVE  •  TRANSFERTS INTELLIGENTS"
                            Foreground="#718581" FontSize="8"
                            FontWeight="Bold"
                            VerticalAlignment="Center" />
@@ -1201,7 +1201,7 @@
                             </Border.Effect>
                         </Border>
                     </StackPanel>
-                    <TextBlock Text="HYPERFETCH" FontSize="21"
+                    <TextBlock Text="X-SAVE" FontSize="21"
                                FontWeight="Bold"
                                HorizontalAlignment="Center" Margin="0,17,0,0" />
                     <TextBlock Text="Préparation de votre espace de transfert"

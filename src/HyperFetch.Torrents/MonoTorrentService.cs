@@ -381,9 +381,9 @@ public sealed class MonoTorrentService : ITorrentService
         TorrentManager manager,
         CancellationToken cancellationToken = default)
     {
-        if (manager.State != TorrentState.Stopped && manager.State.ToString() != "Stopping")
+        if (manager.State != TorrentState.Stopped)
         {
-            await manager.StopAsync();
+            await manager.StopAsync().WaitAsync(cancellationToken).ConfigureAwait(false);
         }
 
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));

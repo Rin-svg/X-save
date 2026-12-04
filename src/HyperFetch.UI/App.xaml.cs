@@ -40,8 +40,8 @@ public partial class App : Application
                                            JsonException or ArgumentException)
         {
             MessageBox.Show(
-                $"Les paramètres HyperFetch sont invalides : {exception.Message}",
-                "HyperFetch — erreur de configuration",
+                $"Les paramètres X-Save sont invalides : {exception.Message}",
+                "X-Save — erreur de configuration",
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
             Shutdown(-1);
@@ -112,7 +112,7 @@ public partial class App : Application
         _host?.Services.GetService<ILogger<App>>()?.LogError(e.Exception, "Unhandled UI exception");
         MessageBox.Show(
             $"Une erreur inattendue s'est produite : {e.Exception.Message}",
-            "HyperFetch — erreur",
+            "X-Save — erreur",
             MessageBoxButton.OK,
             MessageBoxImage.Error);
         e.Handled = true;
