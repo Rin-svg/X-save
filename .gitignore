@@ -1,0 +1,18 @@
+# Build outputs
+bin/
+obj/
+[Bb]uild/
+[Dd]ebug/
+[Rr]elease/
+
+# IDE
+.vs/
+.idea/
+*.user
+*.suo
+
+# Local application data and downloads
+*.part
+*.log
+settings.local.json
+downloads/

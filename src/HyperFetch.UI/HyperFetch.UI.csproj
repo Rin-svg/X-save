@@ -1,0 +1,22 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\HyperFetch.Core\HyperFetch.Core.csproj" />
+    <ProjectReference Include="..\HyperFetch.Downloads\HyperFetch.Downloads.csproj" />
+    <ProjectReference Include="..\HyperFetch.Infrastructure\HyperFetch.Infrastructure.csproj" />
+    <ProjectReference Include="..\HyperFetch.ViewModels\HyperFetch.ViewModels.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="11.0.0" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+</Project>

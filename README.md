@@ -4,7 +4,7 @@
 
 Application de bureau **Windows** en **C# / .NET 10** qui regroupe, dans une seule interface, un gestionnaire de téléchargements segmenté (type IDM), un client BitTorrent (type uTorrent), un module YouTube / playlists → MP3 et un catalogue de repacks, avec des fonctionnalités complémentaires (historique, limitation de débit, planification, notifications).
 
-> **Statut actuel : documentation uniquement.** Aucun code n'est encore écrit ni compilé. Ce fichier est le plan de travail ; il sera mis à jour à la fin de chaque jalon (voir §5).
+> **Statut actuel : jalon 1 en cours.** Le socle de la solution, un premier moteur HTTP segmenté avec repli mono-connexion, une interface WPF minimale et leurs tests sont en place. La reprise après interruption, la file d'attente, le benchmark et les autres critères du jalon restent à réaliser. Ce fichier sera mis à jour à chaque avancée.
 
 ## Sommaire
 
@@ -146,7 +146,7 @@ Par conséquent :
 
 | Jalon | Contenu | Taille | Statut |
 |---|---|---|---|
-| **J1** | Socle + gestionnaire de téléchargements (clone IDM) + benchmark | XL | ⬜ À faire |
+| **J1** | Socle + gestionnaire de téléchargements (clone IDM) + benchmark | XL | 🟡 En cours |
 | **J2** | Client BitTorrent (clone uTorrent) | L | ⬜ À faire |
 | **J3** | YouTube : vidéos et playlists → MP3 | L | ⬜ À faire |
 | **J4** | Catalogue de repacks (sources externes) | M | ⬜ À faire |
@@ -293,8 +293,6 @@ Chaque ligne sera **implémentée et testée** dans le jalon concerné (voir [CO
 
 ## 8. Prérequis, compilation et lancement
 
-*Valable à partir du jalon 1.*
-
 **Prérequis :** Windows 10 ou 11, [SDK .NET 10](https://dotnet.microsoft.com/download), Git, un éditeur (Visual Studio 2022+ ou Rider). Pour le jalon 3 : **FFmpeg** (par exemple `winget install Gyan.FFmpeg`, ou binaire officiel depuis ffmpeg.org).
 
 ```bash
@@ -303,9 +301,11 @@ cd X-save
 
 dotnet restore
 dotnet build -warnaserror
-dotnet test
+dotnet test HyperFetch.slnx
 dotnet run --project src/HyperFetch.UI
 ```
+
+Le jalon 1 est en cours : le moteur actuel utilise des plages HTTP parallèles lorsque le serveur les prend en charge, sinon il télécharge en connexion unique. Les reprises après interruption, la file d'attente et le benchmark ne sont pas encore implémentés.
 
 **Benchmark (J1) :**
 
