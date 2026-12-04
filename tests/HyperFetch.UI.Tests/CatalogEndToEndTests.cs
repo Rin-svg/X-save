@@ -4,6 +4,7 @@ using System.Net.Http;
 using System.Net.Sockets;
 using System.Text;
 using HyperFetch.Catalog;
+using HyperFetch.Core.AI;
 using HyperFetch.Core.Catalog;
 using HyperFetch.Core.Downloads;
 using HyperFetch.Core.Media;
@@ -188,6 +189,7 @@ public sealed class CatalogEndToEndTests
             httpClient,
             // Keep the worker idle so the test observes routing without starting downloads.
             new HttpDownloadOptions { MaxConcurrentDownloads = 0 },
+            new UnusedLocalAiService(),
             settings,
             NullLogger<MainViewModel>.Instance,
             NullLoggerFactory.Instance);
@@ -325,6 +327,18 @@ public sealed class CatalogEndToEndTests
             DownloadRequest request,
             CancellationToken cancellationToken = default) =>
             Task.CompletedTask;
+    }
+
+    private sealed class UnusedLocalAiService : ILocalAiService
+    {
+        public Task<bool> IsAvailableAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(false);
+
+        public Task<string> CompleteAsync(
+            string prompt,
+            string? systemPrompt = null,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(string.Empty);
     }
 
     private sealed class InMemoryHistoryStore : IDownloadHistoryStore

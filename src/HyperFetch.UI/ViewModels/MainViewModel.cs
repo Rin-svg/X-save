@@ -1,17 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using HyperFetch.Core;
-using System.Collections.Concurrent;
-using System.Collections.ObjectModel;
-using System.ComponentModel;
-using System.Data.Common;
-using System.Diagnostics;
-using System.IO;
-using System.Net.Http;
-using System.Threading.Channels;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
-using HyperFetch.Core.Downloads;
 using HyperFetch.Core.AI;
 using HyperFetch.Core.Catalog;
 using HyperFetch.Core.Downloads;
@@ -23,6 +12,9 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Win32;
 using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Data.Common;
+using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using System.Threading.Channels;
@@ -651,7 +643,7 @@ public partial class MainViewModel : ObservableObject
         switch (link.Kind)
         {
             case CatalogLinkKind.HttpDownload:
-                AddDownloadFromUrl(link.Uri.AbsoluteUri);
+                EnqueueHttpDownload(link.Uri);
                 break;
             case CatalogLinkKind.Magnet:
                 {
@@ -752,6 +744,25 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
+    private void EnqueueHttpDownload(Uri source)
+    {
+        var request = new DownloadRequest(source, Settings.DownloadDirectory);
+        request.Validate();
+        var entry = new DownloadEntryViewModel(request);
+        Downloads.Insert(0, entry);
+        if (!_queue.Writer.TryWrite(entry))
+        {
+            entry.Status = "Échec";
+            entry.Error = "La file de téléchargements est fermée.";
+            _logger.LogError("Could not enqueue download {Source}", source);
+            Status = "Impossible d'ajouter le téléchargement à la file.";
+            return;
+        }
+
+        Status = "Téléchargement ajouté à la file.";
+        Url = string.Empty;
+    }
+
     [RelayCommand(CanExecute = nameof(CanAddDownload))]
     private void AddDownload()
     {
@@ -763,21 +774,7 @@ public partial class MainViewModel : ObservableObject
 
         try
         {
-            var request = new DownloadRequest(source, Settings.DownloadDirectory);
-            request.Validate();
-            var entry = new DownloadEntryViewModel(request);
-            Downloads.Insert(0, entry);
-            if (!_queue.Writer.TryWrite(entry))
-            {
-                entry.Status = "Échec";
-                entry.Error = "La file de téléchargements est fermée.";
-                _logger.LogError("Could not enqueue download {Source}", source);
-            }
-            else
-            {
-                Status = "Téléchargement ajouté à la file.";
-                Url = string.Empty;
-            }
+            EnqueueHttpDownload(source);
         }
         catch (ArgumentException exception)
         {
@@ -790,70 +787,41 @@ public partial class MainViewModel : ObservableObject
 
     public async Task AddDownloadFromUrlAsync(string rawUrl)
     {
-        if (string.IsNullOrWhiteSpace(rawUrl)) return;
+        if (string.IsNullOrWhiteSpace(rawUrl))
+        {
+            return;
+        }
 
-        Status = "Analyse du lien…";
+        Status = "Analyse du lien...";
         try
         {
             var route = await LinkRouter.RouteAsync(rawUrl).ConfigureAwait(true);
-
             switch (route.Kind)
             {
                 case RoutedKind.Media:
-                    // Bascule automatique vers l’onglet Média
                     MediaDownload.MediaUrl = rawUrl.Trim();
                     await MediaDownload.LoadVideoCommand.ExecuteAsync(null);
                     Status = "Lien YouTube / média détecté → onglet YouTube / Média";
                     return;
-
                 case RoutedKind.TorrentMagnet:
                     MagnetUri = rawUrl.Trim();
                     await OpenMagnetCommand.ExecuteAsync(null);
                     Status = "Magnet détecté";
                     return;
-
                 case RoutedKind.Reject:
                     Status = route.Reason ?? "Lien rejeté";
                     return;
             }
 
-            // === Chemin HTTP classique ===
             var uri = new Uri(rawUrl.Trim());
-            var request = new DownloadRequest(uri, Settings.DownloadDirectory);
-            request.Validate();
-
-            var item = new DownloadItemViewModel(request); // adapte au nom exact de ta classe
-            Downloads.Add(item);
-            SelectedDownload = item;
-            Status = "Téléchargement ajouté à la file.";
-
-            // Démarre réellement le téléchargement
-            _ = StartHttpDownloadAsync(item);
+            EnqueueHttpDownload(uri);
         }
         catch (Exception ex)
         {
             Status = $"Erreur : {ex.Message}";
         }
     }
-
-    private object StartHttpDownloadAsync(DownloadItemViewModel item)
-    {
-        throw new NotImplementedException();
-    }
-
-    // Garde la version void pour le binding Command si besoin
     public void AddDownloadFromUrl(string rawUrl) => _ = AddDownloadFromUrlAsync(rawUrl);
-
-    // HTTP classique
-    var request = new DownloadRequest(new Uri(rawUrl), Settings.DownloadDirectory);
-            // … suite existante de l’ajout dans Downloads + Start
-            Status = "Téléchargement HTTP démarré.";
-        }
-        catch (Exception ex)
-        {
-            Status = $"Erreur : {ex.Message}";
-        }
-    }
 
     [RelayCommand]
     private void PauseSelectedDownload()
