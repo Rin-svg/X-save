@@ -545,7 +545,7 @@ public sealed class HttpDownloadService : IDownloadService
     }
 
 
-   
+
 
     private async Task<DownloadMetadata> ProbeAsync(Uri source, CancellationToken cancellationToken)
     {
