@@ -3,7 +3,9 @@ using System.Net.Http;
 
 namespace HyperFetch.Core;
 
-public enum RoutedKind { Http, Media, TorrentMagnet, TorrentFile, Reject }
+public enum RoutedKind { Http, Media, TorrentMagnet, TorrentFile, Reject,
+    RejectHtml
+}
 
 public sealed record RouteResult(RoutedKind Kind, string? Reason = null);
 

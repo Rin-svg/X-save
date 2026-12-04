@@ -293,14 +293,12 @@
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                 
+
                                     <TextBox Grid.Column="0" Style="{StaticResource SurfaceTextBox}"
          Margin="0,0,9,0"
          Tag="Colle un lien, une playlist ou un magnet"
          ToolTip="Colle un lien, une playlist ou un magnet"
          Text="{Binding Url, UpdateSourceTrigger=PropertyChanged}" />
-
-         
                                     <Button Grid.Column="1" Style="{StaticResource PrimaryButton}"
                                             Margin="0,0,8,0"
                                             Command="{Binding AddDownloadCommand}"
