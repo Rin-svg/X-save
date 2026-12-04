@@ -7,6 +7,8 @@ using System.Windows.Threading;
 using HyperFetch.Core.Downloads;
 using HyperFetch.Core.Media;
 using HyperFetch.Core.Torrents;
+using HyperFetch.Core.Catalog;
+using HyperFetch.Catalog;
 using HyperFetch.Downloads;
 using HyperFetch.Media;
 using HyperFetch.Torrents;
@@ -64,6 +66,7 @@ public partial class App : Application
                     Timeout = TimeSpan.FromMinutes(2)
                 });
                 services.AddSingleton<IDownloadService, HttpDownloadService>();
+                services.AddSingleton<ICatalogSource, RssAtomCatalogSource>();
                 services.AddSingleton<ITorrentService>(serviceProvider =>
                     new MonoTorrentService(
                         networkOptions: serviceProvider
