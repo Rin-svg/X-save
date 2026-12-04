@@ -19,6 +19,7 @@ public partial class MainViewModel : ObservableObject
 {
     private readonly IDownloadService _downloadService;
     private readonly ITorrentService _torrentService;
+    private readonly MediaDownloadViewModel _mediaDownload;
     private readonly ILogger<MainViewModel> _logger;
     private readonly Dispatcher _dispatcher;
     private readonly DispatcherTimer _torrentRefreshTimer;
@@ -30,11 +31,13 @@ public partial class MainViewModel : ObservableObject
     public MainViewModel(
         IDownloadService downloadService,
         ITorrentService torrentService,
+        MediaDownloadViewModel mediaDownload,
         HttpDownloadOptions options,
         ILogger<MainViewModel> logger)
     {
         _downloadService = downloadService;
         _torrentService = torrentService;
+        _mediaDownload = mediaDownload;
         _logger = logger;
         _dispatcher = Application.Current?.Dispatcher ?? Dispatcher.CurrentDispatcher;
         var torrentRefreshTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
@@ -49,6 +52,7 @@ public partial class MainViewModel : ObservableObject
     public ObservableCollection<DownloadEntryViewModel> Downloads { get; } = [];
     public ObservableCollection<TorrentSnapshot> Torrents { get; } = [];
     public ObservableCollection<TorrentFileSelectionViewModel> TorrentFiles { get; } = [];
+    public MediaDownloadViewModel MediaDownload => _mediaDownload;
 
     [ObservableProperty]
     private TorrentSnapshot? selectedTorrent;

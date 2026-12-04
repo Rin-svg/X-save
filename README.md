@@ -4,7 +4,7 @@
 
 Application de bureau **Windows** en **C# / .NET 10** qui regroupe, dans une seule interface, un gestionnaire de téléchargements segmenté (type IDM), un client BitTorrent (type uTorrent), un module YouTube / playlists → MP3 et un catalogue de repacks, avec des fonctionnalités complémentaires (historique, limitation de débit, planification, notifications).
 
-> **Statut actuel : J1 et J2 en cours ; J3 en cours (environ 75 %).** Le socle HTTP, le client BitTorrent et le module média YouTube (extraction, playlists MP3, téléchargement et fusion des flux vidéo) sont implémentés. Les validations de bout en bout avec du contenu libre et l'interface dédiée J3 restent à réaliser.
+> **Statut actuel : J1 et J2 en cours ; J3 en cours (environ 85 %).** Le socle HTTP, le client BitTorrent et le module média YouTube (extraction, playlists MP3, téléchargement et fusion des flux vidéo) sont implémentés. L'écran dédié de sélection média est intégré ; les validations de bout en bout avec du contenu libre restent à réaliser.
 
 ## Sommaire
 
@@ -148,7 +148,7 @@ Par conséquent :
 |---|---|---|---|
 | **J1** | Socle + gestionnaire de téléchargements (clone IDM) + benchmark | XL | 🟡 En cours |
 | **J2** | Client BitTorrent (clone uTorrent) | L | 🟡 En cours — environ 50 % |
-| **J3** | YouTube : vidéos et playlists → MP3 | L | 🟡 En cours — environ 75 % |
+| **J3** | YouTube : vidéos et playlists → MP3 | L | 🟡 En cours — environ 85 % |
 | **J4** | Catalogue de repacks (sources externes) | M | ⬜ À faire |
 | **J5** | Fonctionnalités complémentaires + finalisation | L | ⬜ À faire |
 
@@ -215,7 +215,7 @@ Par conséquent :
 - [ ] Annulation : les fichiers temporaires sont supprimés.
 - [ ] Les erreurs d'extraction produisent un message exploitable (et un journal complet), jamais un plantage.
 
-**Avancement J3 (environ 75 %) :** extraction des métadonnées et des flux YouTube, validation des URL, sélection des pistes, téléchargement via le moteur HTTP J1, conversion des playlists en MP3 avec métadonnées, téléchargement vidéo et fusion audio/vidéo par FFmpeg. Les détails et appels FFmpeg utilisent des arguments séparés ; les fichiers temporaires sont nettoyés en cas d'échec ou d'annulation. Restent l'interface dédiée et les validations manuelles avec un film libre et une playlist de test, FFmpeg installé.
+**Avancement J3 (environ 85 %) :** extraction des métadonnées et des flux YouTube, validation des URL, sélection des pistes, téléchargement via le moteur HTTP J1, conversion des playlists en MP3 avec métadonnées, téléchargement vidéo et fusion audio/vidéo par FFmpeg. L'écran « YouTube / Média » permet de coller un lien, voir la miniature et la durée, choisir le dossier, le format/débit audio et la résolution vidéo, puis télécharger les sélections. Les appels FFmpeg utilisent des arguments séparés ; les fichiers temporaires sont nettoyés en cas d'échec ou d'annulation. Restent les validations manuelles avec un film libre et une playlist de test, FFmpeg installé.
 
 ### Jalon 4 — Catalogue de repacks (sources externes)
 

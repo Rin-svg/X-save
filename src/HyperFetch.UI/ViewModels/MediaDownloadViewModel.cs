@@ -1,0 +1,353 @@
+using System.IO;
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using HyperFetch.Core.Downloads;
+using HyperFetch.Core.Media;
+using HyperFetch.Media;
+using Microsoft.Extensions.Logging;
+using Microsoft.Win32;
+
+namespace HyperFetch.UI.ViewModels;
+
+public partial class MediaDownloadViewModel : ObservableObject
+{
+    private static readonly int[] Mp3BitratesKbps = [128, 256];
+    private readonly IMediaCatalog _mediaCatalog;
+    private readonly IDownloadService _downloadService;
+    private readonly IYoutubeVideoStreamProvider _videoStreamProvider;
+    private readonly IYoutubeSelectedAudioStreamProvider _audioStreamProvider;
+    private readonly IFfmpegProcessRunner _ffmpegProcessRunner;
+    private readonly ILogger<MediaDownloadViewModel> _logger;
+    private MediaStreamOption? _videoAudioStream;
+
+    public MediaDownloadViewModel(
+        IMediaCatalog mediaCatalog,
+        IDownloadService downloadService,
+        IYoutubeVideoStreamProvider videoStreamProvider,
+        IYoutubeSelectedAudioStreamProvider audioStreamProvider,
+        IFfmpegProcessRunner ffmpegProcessRunner,
+        ILogger<MediaDownloadViewModel> logger)
+    {
+        _mediaCatalog = mediaCatalog;
+        _downloadService = downloadService;
+        _videoStreamProvider = videoStreamProvider;
+        _audioStreamProvider = audioStreamProvider;
+        _ffmpegProcessRunner = ffmpegProcessRunner;
+        _logger = logger;
+        DestinationDirectory = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+            "Downloads",
+            "HyperFetch",
+            "Media");
+    }
+
+    public ObservableCollection<MediaStreamChoiceViewModel> AudioChoices { get; } = [];
+    public ObservableCollection<MediaStreamChoiceViewModel> VideoChoices { get; } = [];
+
+    [ObservableProperty]
+    private string mediaUrl = string.Empty;
+
+    [ObservableProperty]
+    private string destinationDirectory = string.Empty;
+
+    [ObservableProperty]
+    private MediaItem? currentVideo;
+
+    [ObservableProperty]
+    private MediaStreamChoiceViewModel? selectedAudioChoice;
+
+    [ObservableProperty]
+    private MediaStreamChoiceViewModel? selectedVideoChoice;
+
+    [ObservableProperty]
+    private bool isBusy;
+
+    [ObservableProperty]
+    private string mediaStatus = "Collez un lien YouTube pour afficher les options disponibles.";
+
+    public string DurationText => CurrentVideo?.Duration is { } duration
+        ? duration.ToString(@"hh\:mm\:ss")
+        : "Durée inconnue";
+
+    partial void OnCurrentVideoChanged(MediaItem? value)
+    {
+        OnPropertyChanged(nameof(DurationText));
+        DownloadSelectedCommand.NotifyCanExecuteChanged();
+    }
+
+    partial void OnIsBusyChanged(bool value)
+    {
+        LoadVideoCommand.NotifyCanExecuteChanged();
+        DownloadSelectedCommand.NotifyCanExecuteChanged();
+    }
+
+    [RelayCommand(CanExecute = nameof(CanLoadVideo))]
+    private async Task LoadVideoAsync()
+    {
+        IsBusy = true;
+        AudioChoices.Clear();
+        VideoChoices.Clear();
+        CurrentVideo = null;
+        SelectedAudioChoice = null;
+        SelectedVideoChoice = null;
+        _videoAudioStream = null;
+        MediaStatus = "Chargement des informations et des qualités disponibles…";
+
+        try
+        {
+            var source = YoutubeSourceParser.Parse(MediaUrl);
+            if (source.Kind != MediaSourceKind.Video)
+            {
+                throw new ArgumentException("Cette vue attend le lien d’une vidéo, pas celui d’une playlist.");
+            }
+
+            var mediaSource = new MediaSource(source.Id, source.Kind);
+            var video = await _mediaCatalog.GetVideoAsync(mediaSource);
+            var streams = await _mediaCatalog.GetVideoStreamsAsync(mediaSource);
+            var audioStreams = streams
+                .Where(stream => stream.Kind == MediaStreamKind.AudioOnly)
+                .OrderByDescending(stream => stream.BitrateBitsPerSecond)
+                .ToArray();
+            if (audioStreams.Length == 0)
+            {
+                throw new InvalidOperationException("Aucun flux audio compatible n’est disponible pour cette vidéo.");
+            }
+
+            var m4aStream = audioStreams.FirstOrDefault(IsM4aStream);
+            var mp3SourceStream = m4aStream ?? audioStreams[0];
+            var durationSeconds = video.Duration?.TotalSeconds ?? 0;
+            foreach (var bitrate in Mp3BitratesKbps)
+            {
+                if (bitrate == 256 && m4aStream is not null)
+                {
+                    AudioChoices.Add(new MediaStreamChoiceViewModel(
+                        m4aStream,
+                        "M4A",
+                        null,
+                        m4aStream.SizeBytes,
+                        $"{m4aStream.BitrateBitsPerSecond / 1000} kbit/s"));
+                }
+
+                var estimatedBytes = EstimateSize(durationSeconds, bitrate * 1000L);
+                AudioChoices.Add(new MediaStreamChoiceViewModel(
+                    mp3SourceStream,
+                    "MP3",
+                    bitrate,
+                    estimatedBytes,
+                    $"{bitrate} kbit/s"));
+            }
+
+            _videoAudioStream = audioStreams.FirstOrDefault(IsMp4AudioStream);
+            if (_videoAudioStream is not null)
+            {
+                var videoStreams = streams
+                    .Where(stream =>
+                        stream.Kind == MediaStreamKind.VideoOnly &&
+                        stream.Container.Equals("mp4", StringComparison.OrdinalIgnoreCase) &&
+                        IsMp4VideoCodec(stream.Codec))
+                    .OrderBy(stream => stream.Height ?? 0)
+                    .ThenBy(stream => stream.BitrateBitsPerSecond)
+                    .ToArray();
+
+                foreach (var stream in videoStreams)
+                {
+                    var estimate = durationSeconds > 0
+                        ? EstimateSize(durationSeconds, stream.BitrateBitsPerSecond + _videoAudioStream.BitrateBitsPerSecond)
+                        : stream.SizeBytes + _videoAudioStream.SizeBytes;
+                    var quality = stream.Height is { } height ? $"{height}p" : stream.Quality ?? "Vidéo";
+                    VideoChoices.Add(new MediaStreamChoiceViewModel(
+                        stream,
+                        "MP4",
+                        null,
+                        estimate,
+                        quality));
+                }
+            }
+
+            if (VideoChoices.Count == 0)
+            {
+                MediaStatus = "La vidéo est prête, mais aucun flux MP4 compatible n’a été trouvé. L’audio reste disponible.";
+            }
+            else
+            {
+                SelectedVideoChoice = VideoChoices
+                    .OrderBy(choice => Math.Abs((choice.Stream.Height ?? 360) - 360))
+                    .First();
+                SelectVideoChoice(SelectedVideoChoice);
+                MediaStatus = "Vidéo prête : choisissez la qualité audio et vidéo, puis téléchargez.";
+            }
+
+            SelectedAudioChoice = AudioChoices.FirstOrDefault(choice => choice.Format == "MP3")
+                ?? AudioChoices.FirstOrDefault();
+            SelectAudioChoice(SelectedAudioChoice);
+            CurrentVideo = video;
+        }
+        catch (Exception exception)
+        {
+            MediaStatus = $"Impossible de charger cette vidéo : {exception.Message}";
+            _logger.LogWarning(exception, "Could not load YouTube media options");
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private void SelectAudioChoice(MediaStreamChoiceViewModel? choice)
+    {
+        foreach (var item in AudioChoices)
+        {
+            item.IsSelected = item == choice;
+        }
+
+        SelectedAudioChoice = choice;
+    }
+
+    [RelayCommand]
+    private void SelectVideoChoice(MediaStreamChoiceViewModel? choice)
+    {
+        foreach (var item in VideoChoices)
+        {
+            item.IsSelected = item == choice;
+        }
+
+        SelectedVideoChoice = choice;
+    }
+
+    [RelayCommand]
+    private void BrowseDestination()
+    {
+        var dialog = new OpenFolderDialog
+        {
+            Title = "Choisir le dossier de destination",
+            InitialDirectory = Directory.Exists(DestinationDirectory)
+                ? DestinationDirectory
+                : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+            Multiselect = false
+        };
+
+        if (dialog.ShowDialog() == true)
+        {
+            DestinationDirectory = dialog.FolderName;
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanDownloadSelected))]
+    private async Task DownloadSelectedAsync()
+    {
+        if (CurrentVideo is null)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        var completedFiles = new List<string>();
+        try
+        {
+            Directory.CreateDirectory(DestinationDirectory);
+
+            if (SelectedAudioChoice is { } audioChoice)
+            {
+                MediaStatus = $"Téléchargement de l’audio {audioChoice.Format}…";
+                var audioService = new YoutubeAudioDownloadService(
+                    _downloadService,
+                    _audioStreamProvider,
+                    _ffmpegProcessRunner,
+                    () => FfmpegLocator.FindExecutable(AppContext.BaseDirectory));
+                completedFiles.Add(await audioService.DownloadAsync(
+                    CurrentVideo,
+                    audioChoice.Stream,
+                    DestinationDirectory,
+                    audioChoice.Format,
+                    audioChoice.BitrateKbps));
+            }
+
+            if (SelectedVideoChoice is { } videoChoice && _videoAudioStream is not null)
+            {
+                MediaStatus = $"Téléchargement de la vidéo {videoChoice.Quality}…";
+                var merger = new FfmpegVideoMerger(
+                    FfmpegLocator.FindExecutable(AppContext.BaseDirectory),
+                    _ffmpegProcessRunner);
+                var videoService = new YoutubeVideoDownloadService(
+                    _downloadService,
+                    _videoStreamProvider,
+                    merger);
+                completedFiles.Add(await videoService.DownloadAsync(
+                    CurrentVideo,
+                    videoChoice.Stream,
+                    _videoAudioStream,
+                    DestinationDirectory,
+                    "mp4"));
+            }
+
+            MediaStatus = $"Téléchargement terminé : {string.Join(", ", completedFiles.Select(Path.GetFileName))}";
+        }
+        catch (Exception exception)
+        {
+            MediaStatus = completedFiles.Count > 0
+                ? $"Téléchargement partiel. Fichier(s) créé(s) : {string.Join(", ", completedFiles.Select(Path.GetFileName))}. Erreur : {exception.Message}"
+                : $"Échec du téléchargement : {exception.Message}";
+            _logger.LogError(exception, "Could not download selected YouTube media");
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private bool CanLoadVideo() => !IsBusy && !string.IsNullOrWhiteSpace(MediaUrl);
+
+    private bool CanDownloadSelected() =>
+        !IsBusy &&
+        CurrentVideo is not null &&
+        (SelectedAudioChoice is not null ||
+         (SelectedVideoChoice is not null && _videoAudioStream is not null)) &&
+        !string.IsNullOrWhiteSpace(DestinationDirectory);
+
+    partial void OnMediaUrlChanged(string value)
+    {
+        LoadVideoCommand.NotifyCanExecuteChanged();
+        if (CurrentVideo is not null)
+        {
+            CurrentVideo = null;
+            AudioChoices.Clear();
+            VideoChoices.Clear();
+            SelectedAudioChoice = null;
+            SelectedVideoChoice = null;
+            _videoAudioStream = null;
+            MediaStatus = "Le lien a changé. Rechargez la vidéo pour afficher ses options.";
+        }
+    }
+
+    partial void OnSelectedAudioChoiceChanged(MediaStreamChoiceViewModel? value) =>
+        DownloadSelectedCommand.NotifyCanExecuteChanged();
+
+    partial void OnSelectedVideoChoiceChanged(MediaStreamChoiceViewModel? value) =>
+        DownloadSelectedCommand.NotifyCanExecuteChanged();
+
+    partial void OnDestinationDirectoryChanged(string value) =>
+        DownloadSelectedCommand.NotifyCanExecuteChanged();
+
+    private static bool IsM4aStream(MediaStreamOption stream) =>
+        stream.Container.Equals("m4a", StringComparison.OrdinalIgnoreCase) ||
+        stream.Codec.StartsWith("mp4a", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsMp4AudioStream(MediaStreamOption stream) =>
+        IsM4aStream(stream) || stream.Codec.StartsWith("aac", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsMp4VideoCodec(string codec) =>
+        codec.StartsWith("avc1", StringComparison.OrdinalIgnoreCase) ||
+        codec.StartsWith("av01", StringComparison.OrdinalIgnoreCase);
+
+    private static long EstimateSize(double durationSeconds, long bitrateBitsPerSecond)
+    {
+        if (durationSeconds <= 0 || bitrateBitsPerSecond <= 0)
+        {
+            return 0;
+        }
+
+        return (long)(durationSeconds * bitrateBitsPerSecond / 8);
+    }
+}
