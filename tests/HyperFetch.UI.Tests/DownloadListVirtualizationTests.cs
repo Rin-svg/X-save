@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
+using System.Windows.Threading;
 using HyperFetch.UI;
 
 namespace HyperFetch.UI.Tests;
@@ -21,13 +22,22 @@ public sealed class DownloadListVirtualizationTests
                 app.InitializeComponent();
                 var window = new MainWindow
                 {
-                    DataContext = new DownloadListContext()
+                    DataContext = new DownloadListContext(),
+                    Width = 1200,
+                    Height = 800,
+                    WindowStartupLocation = WindowStartupLocation.Manual,
+                    Left = 0,
+                    Top = 0
                 };
                 app.MainWindow = window;
                 window.Show();
+                ProcessPendingDispatcherOperations(window.Dispatcher);
                 window.UpdateLayout();
 
                 var grid = Assert.IsType<DataGrid>(window.FindName("DownloadGrid"));
+                grid.ApplyTemplate();
+                grid.ScrollIntoView(grid.Items[0]);
+                ProcessPendingDispatcherOperations(window.Dispatcher);
                 grid.UpdateLayout();
                 Assert.Equal(1_000, grid.Items.Count);
                 Assert.True(VirtualizingPanel.GetIsVirtualizing(grid));
@@ -67,6 +77,15 @@ public sealed class DownloadListVirtualizationTests
         {
             throw new Xunit.Sdk.XunitException(failure.ToString());
         }
+    }
+
+    private static void ProcessPendingDispatcherOperations(Dispatcher dispatcher)
+    {
+        var frame = new DispatcherFrame();
+        dispatcher.BeginInvoke(
+            DispatcherPriority.ApplicationIdle,
+            new Action(() => frame.Continue = false));
+        Dispatcher.PushFrame(frame);
     }
 
     private static IEnumerable<T> FindVisualChildren<T>(DependencyObject parent)
