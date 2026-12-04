@@ -23,7 +23,7 @@ public partial class MainViewModel : ObservableObject
     private readonly Dispatcher _dispatcher;
     private readonly DispatcherTimer _torrentRefreshTimer;
     private readonly Channel<DownloadEntryViewModel> _queue = Channel.CreateUnbounded<DownloadEntryViewModel>();
-    private readonly ConcurrentDictionary<DownloadEntryViewModel, CancellationTokenSource> _activeDownloads = new();
+    private readonly ConcurrentDictionary<DownloadEntryViewModel, ActiveDownload> _activeDownloads = new();
     private readonly CancellationTokenSource _shutdown = new();
     private readonly Task[] _workers;
 
@@ -31,11 +31,15 @@ public partial class MainViewModel : ObservableObject
         IDownloadService downloadService,
         ITorrentService torrentService,
         HttpDownloadOptions options,
+        UserSettings settings,
         ILogger<MainViewModel> logger)
     {
         _downloadService = downloadService;
         _torrentService = torrentService;
         _logger = logger;
+        Settings = settings;
+        enableDht = settings.EnableDht;
+        enablePeerExchange = settings.EnablePeerExchange;
         _dispatcher = Application.Current?.Dispatcher ?? Dispatcher.CurrentDispatcher;
         var torrentRefreshTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         torrentRefreshTimer.Tick += (_, _) => RefreshTorrents();
@@ -49,6 +53,17 @@ public partial class MainViewModel : ObservableObject
     public ObservableCollection<DownloadEntryViewModel> Downloads { get; } = [];
     public ObservableCollection<TorrentSnapshot> Torrents { get; } = [];
     public ObservableCollection<TorrentFileSelectionViewModel> TorrentFiles { get; } = [];
+
+    public UserSettings Settings { get; }
+
+    [ObservableProperty]
+    private bool enableDht;
+
+    [ObservableProperty]
+    private bool enablePeerExchange;
+
+    [ObservableProperty]
+    private DownloadEntryViewModel? selectedDownload;
 
     [ObservableProperty]
     private TorrentSnapshot? selectedTorrent;
@@ -82,6 +97,27 @@ public partial class MainViewModel : ObservableObject
         {
             Status = $"Impossible de restaurer les torrents : {exception.Message}";
             _logger.LogError(exception, "Could not restore torrent library");
+        }
+    }
+
+    partial void OnEnableDhtChanged(bool value) => SaveTorrentNetworkOptions();
+
+    partial void OnEnablePeerExchangeChanged(bool value) => SaveTorrentNetworkOptions();
+
+    private void SaveTorrentNetworkOptions()
+    {
+        Settings.EnableDht = EnableDht;
+        Settings.EnablePeerExchange = EnablePeerExchange;
+        try
+        {
+            Settings.Save();
+            _torrentService.ConfigureNetworkOptions(Settings.CreateTorrentNetworkOptions());
+            Status = "Réglages DHT/PEX enregistrés pour les nouveaux torrents.";
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            Status = $"Impossible d'enregistrer les réglages torrent : {exception.Message}";
+            _logger.LogError(exception, "Could not save torrent network settings");
         }
     }
 
@@ -259,6 +295,7 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanOpenMagnet))]
     private async Task OpenMagnetAsync(CancellationToken cancellationToken)
     {
+        Status = "Récupération des métadonnées du magnet…";
         try
         {
             var torrent = await _torrentService.OpenMagnetAsync(
@@ -294,10 +331,17 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
+        await ImportTorrentFileAsync(dialog.FileName, cancellationToken);
+    }
+
+    public async Task ImportTorrentFileAsync(
+        string torrentPath,
+        CancellationToken cancellationToken = default)
+    {
         try
         {
             var torrent = await _torrentService.OpenTorrentAsync(
-                dialog.FileName,
+                torrentPath,
                 TorrentDestinationDirectory,
                 cancellationToken);
             Torrents.Insert(0, torrent);
@@ -310,7 +354,7 @@ public partial class MainViewModel : ObservableObject
         catch (Exception exception)
         {
             Status = $"Torrent refusé : {exception.Message}";
-            _logger.LogWarning(exception, "Could not open torrent file {TorrentPath}", dialog.FileName);
+            _logger.LogWarning(exception, "Could not open torrent file {TorrentPath}", torrentPath);
         }
     }
 
@@ -347,14 +391,9 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
-        var destination = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-            "Downloads",
-            "HyperFetch");
-
         try
         {
-            var request = new DownloadRequest(source, destination);
+            var request = new DownloadRequest(source, Settings.DownloadDirectory);
             request.Validate();
             var entry = new DownloadEntryViewModel(request);
             Downloads.Insert(0, entry);
@@ -376,12 +415,92 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
+    public void AddDownloadFromUrl(string url)
+    {
+        Url = url;
+        AddDownload();
+    }
+
+    [RelayCommand]
+    private void PauseSelectedDownload()
+    {
+        if (SelectedDownload is not { } download)
+        {
+            return;
+        }
+
+        if (_activeDownloads.TryGetValue(download, out var active))
+        {
+            active.Cancellation.Cancel();
+        }
+        else if (download.Status == "En attente")
+        {
+            download.Status = "En pause";
+        }
+    }
+
+    [RelayCommand]
+    private void ResumeSelectedDownload()
+    {
+        if (SelectedDownload is not { Status: "En pause" } download)
+        {
+            return;
+        }
+
+        download.Status = "En attente";
+        if (!_queue.Writer.TryWrite(download))
+        {
+            download.Status = "Échec";
+            download.Error = "La file de téléchargements est fermée.";
+        }
+    }
+
+    [RelayCommand]
+    private async Task RemoveSelectedDownloadAsync()
+    {
+        if (SelectedDownload is not { } download)
+        {
+            return;
+        }
+
+        var previousStatus = download.Status;
+        var wasActive = _activeDownloads.TryGetValue(download, out var active);
+        download.Status = "Suppression…";
+        if (wasActive)
+        {
+            active!.Cancellation.Cancel();
+            await active.Completion.Task;
+        }
+
+        try
+        {
+            await _downloadService.DiscardPartialDownloadAsync(download.Request);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            download.Status = wasActive ? "En pause" : previousStatus;
+            download.Error = $"Impossible de supprimer les données partielles : {exception.Message}";
+            Status = download.Error;
+            _logger.LogError(exception, "Could not discard partial download for {Source}", download.Request.Source);
+            return;
+        }
+
+        Downloads.Remove(download);
+        SelectedDownload = null;
+        Status = "Téléchargement retiré de la liste.";
+    }
+
     [RelayCommand]
     private void PauseDownloads()
     {
+        foreach (var queued in Downloads.Where(item => item.Status == "En attente"))
+        {
+            queued.Status = "En pause";
+        }
+
         foreach (var active in _activeDownloads.Values)
         {
-            active.Cancel();
+            active.Cancellation.Cancel();
         }
 
         Status = "Pause demandée pour les téléchargements actifs.";
@@ -410,7 +529,7 @@ public partial class MainViewModel : ObservableObject
         _shutdown.Cancel();
         foreach (var active in _activeDownloads.Values)
         {
-            active.Cancel();
+            active.Cancellation.Cancel();
         }
 
         await Task.WhenAll(_workers).ConfigureAwait(false);
@@ -438,7 +557,8 @@ public partial class MainViewModel : ObservableObject
     private async Task ProcessDownloadAsync(DownloadEntryViewModel download, CancellationToken shutdownToken)
     {
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(shutdownToken);
-        _activeDownloads[download] = cancellation;
+        var activeDownload = new ActiveDownload(cancellation);
+        _activeDownloads[download] = activeDownload;
         await _dispatcher.InvokeAsync(() =>
         {
             download.Status = "Téléchargement";
@@ -465,7 +585,9 @@ public partial class MainViewModel : ObservableObject
                 download.FilePath = result.FilePath;
                 download.BytesReceived = result.BytesDownloaded;
                 download.ProgressPercent = 100;
-                download.Status = "Terminé";
+                download.Status = result.UsedSingleConnectionFallback
+                    ? "Terminé — plages non prises en charge (connexion unique)"
+                    : "Terminé";
             });
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
@@ -493,6 +615,15 @@ public partial class MainViewModel : ObservableObject
         finally
         {
             _activeDownloads.TryRemove(download, out _);
+            activeDownload.Completion.TrySetResult();
         }
+    }
+
+    private sealed class ActiveDownload(CancellationTokenSource cancellation)
+    {
+        public CancellationTokenSource Cancellation { get; } = cancellation;
+
+        public TaskCompletionSource Completion { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 }

@@ -10,4 +10,8 @@ public interface IDownloadService
     Task<IReadOnlyList<DownloadRequest>> GetResumableDownloadsAsync(
         string destinationDirectory,
         CancellationToken cancellationToken = default);
+
+    Task DiscardPartialDownloadAsync(
+        DownloadRequest request,
+        CancellationToken cancellationToken = default);
 }
