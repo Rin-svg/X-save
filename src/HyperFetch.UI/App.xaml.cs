@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Threading;
 using HyperFetch.Core.Downloads;
+using HyperFetch.Core.AI;
 using HyperFetch.Core.Media;
 using HyperFetch.Core.Torrents;
 using HyperFetch.Core.Catalog;
@@ -53,6 +54,13 @@ public partial class App : Application
             {
                 services.AddSingleton(settings);
                 services.AddSingleton(settings.CreateDownloadOptions());
+                services.AddSingleton<ILocalAiService>(serviceProvider =>
+                    new OllamaLocalAiService(
+                        serviceProvider.GetRequiredService<HttpClient>(),
+                        Uri.TryCreate(settings.OllamaBaseUrl, UriKind.Absolute, out var uri)
+                            ? uri
+                            : new Uri("http://127.0.0.1:11434"),
+                        settings.OllamaModel));
                 services.AddSingleton<IDownloadHistoryStore>(_ => new SqliteDownloadHistoryStore(
                     Path.Combine(
                         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
