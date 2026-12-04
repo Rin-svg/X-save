@@ -1,8 +1,11 @@
+using System.IO;
 using System.Net.Http;
 using System.Net;
 using System.Windows;
 using HyperFetch.Core.Downloads;
+using HyperFetch.Core.Torrents;
 using HyperFetch.Downloads;
+using HyperFetch.Torrents;
 using HyperFetch.UI.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -35,6 +38,7 @@ public partial class App : Application
                     Timeout = TimeSpan.FromMinutes(2)
                 });
                 services.AddSingleton<IDownloadService, HttpDownloadService>();
+                services.AddSingleton<ITorrentService, MonoTorrentService>();
                 services.AddTransient<MainViewModel>();
             })
             .Build();
