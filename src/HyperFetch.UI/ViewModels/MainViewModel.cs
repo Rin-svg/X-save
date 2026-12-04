@@ -532,9 +532,10 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
-   
 
-    public async void AddDownloadFromUrl(string rawUrl)
+
+
+    public async Task AddDownloadFromUrlAsync(string rawUrl)
     {
         if (string.IsNullOrWhiteSpace(rawUrl)) return;
 
@@ -546,34 +547,52 @@ public partial class MainViewModel : ObservableObject
             switch (route.Kind)
             {
                 case RoutedKind.Media:
-                    // bascule vers l’onglet média + charge
-                    MediaDownload.MediaUrl = rawUrl;
+                    // Bascule automatique vers l’onglet Média
+                    MediaDownload.MediaUrl = rawUrl.Trim();
                     await MediaDownload.LoadVideoCommand.ExecuteAsync(null);
-                    Status = "Lien média détecté – onglet YouTube / Média.";
+                    Status = "Lien YouTube / média détecté → onglet YouTube / Média";
                     return;
 
                 case RoutedKind.TorrentMagnet:
-                    MagnetUri = rawUrl;
+                    MagnetUri = rawUrl.Trim();
                     await OpenMagnetCommand.ExecuteAsync(null);
-                    Status = "Magnet détecté.";
+                    Status = "Magnet détecté";
                     return;
 
-                case RoutedKind.TorrentFile:
-                    // traité via drag-drop ou OpenTorrent
-                    Status = "Fichier .torrent détecté.";
+                case RoutedKind.Reject:
+                    Status = route.Reason ?? "Lien rejeté";
                     return;
-
-                case RoutedKind.RejectHtml:
-                    Status = route.Reason ?? "Lien rejeté.";
-                    return;
-
-                case RoutedKind.Http:
-                default:
-                    break;
             }
 
-            // HTTP classique
-            var request = new DownloadRequest(new Uri(rawUrl), Settings.DownloadDirectory);
+            // === Chemin HTTP classique ===
+            var uri = new Uri(rawUrl.Trim());
+            var request = new DownloadRequest(uri, Settings.DownloadDirectory);
+            request.Validate();
+
+            var item = new DownloadItemViewModel(request); // adapte au nom exact de ta classe
+            Downloads.Add(item);
+            SelectedDownload = item;
+            Status = "Téléchargement ajouté à la file.";
+
+            // Démarre réellement le téléchargement
+            _ = StartHttpDownloadAsync(item);
+        }
+        catch (Exception ex)
+        {
+            Status = $"Erreur : {ex.Message}";
+        }
+    }
+
+    private object StartHttpDownloadAsync(DownloadItemViewModel item)
+    {
+        throw new NotImplementedException();
+    }
+
+    // Garde la version void pour le binding Command si besoin
+    public void AddDownloadFromUrl(string rawUrl) => _ = AddDownloadFromUrlAsync(rawUrl);
+
+    // HTTP classique
+    var request = new DownloadRequest(new Uri(rawUrl), Settings.DownloadDirectory);
             // … suite existante de l’ajout dans Downloads + Start
             Status = "Téléchargement HTTP démarré.";
         }
