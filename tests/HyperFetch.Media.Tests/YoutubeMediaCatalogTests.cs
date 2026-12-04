@@ -65,6 +65,41 @@ public sealed class YoutubeMediaCatalogTests
     }
 
     [Fact]
+    public async Task GetVideoStreamsAsync_ValidatesAndDelegatesVideoId()
+    {
+        var expected = new[]
+        {
+            new MediaStreamOption(
+                "137",
+                MediaStreamKind.VideoOnly,
+                "mp4",
+                "avc1",
+                2_000_000,
+                10_000_000,
+                "1080p",
+                1920,
+                1080)
+        };
+        var client = new FakeYoutubeMediaClient { Streams = expected };
+        var catalog = new YoutubeMediaCatalog(client);
+        var source = YoutubeSourceParser.Parse("https://youtu.be/abcdefghijk");
+
+        var streams = await catalog.GetVideoStreamsAsync(source);
+
+        Assert.Equal(expected, streams);
+        Assert.Equal(source.Id, client.RequestedStreamsVideoId);
+    }
+
+    [Fact]
+    public async Task GetVideoStreamsAsync_RejectsPlaylistSource()
+    {
+        var catalog = new YoutubeMediaCatalog(new FakeYoutubeMediaClient());
+
+        await Assert.ThrowsAsync<ArgumentException>(() => catalog.GetVideoStreamsAsync(
+            new MediaSource("PL1234567890", MediaSourceKind.Playlist)));
+    }
+
+    [Fact]
     public async Task GetVideoAsync_RejectsPlaylistSource()
     {
         var catalog = new YoutubeMediaCatalog(new FakeYoutubeMediaClient());
@@ -126,7 +161,11 @@ public sealed class YoutubeMediaCatalogTests
 
         public IReadOnlyList<MediaItem> PlaylistVideos { get; init; } = [];
 
+        public IReadOnlyList<MediaStreamOption> Streams { get; init; } = [];
+
         public string? RequestedVideoId { get; private set; }
+
+        public string? RequestedStreamsVideoId { get; private set; }
 
         public string? RequestedPlaylistId { get; private set; }
 
@@ -135,6 +174,15 @@ public sealed class YoutubeMediaCatalogTests
             cancellationToken.ThrowIfCancellationRequested();
             RequestedVideoId = videoId;
             return Task.FromResult(Video ?? throw new InvalidOperationException("No fake video configured."));
+        }
+
+        public Task<IReadOnlyList<MediaStreamOption>> GetVideoStreamsAsync(
+            string videoId,
+            CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            RequestedStreamsVideoId = videoId;
+            return Task.FromResult(Streams);
         }
 
         public async IAsyncEnumerable<MediaItem> GetPlaylistVideosAsync(

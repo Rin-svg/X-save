@@ -40,6 +40,27 @@ public sealed class YoutubeMediaCatalog : IMediaCatalog
         return _client.GetVideoAsync(videoId.ToString(), cancellationToken);
     }
 
+    public Task<IReadOnlyList<MediaStreamOption>> GetVideoStreamsAsync(
+        MediaSource source,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        if (source.Kind != MediaSourceKind.Video)
+        {
+            throw new ArgumentException("La source doit désigner une vidéo YouTube.", nameof(source));
+        }
+
+        if (!YoutubeSourceParser.IsValidVideoId(source.Id) ||
+            VideoId.TryParse(source.Id) is not { } videoId ||
+            videoId.ToString() != source.Id)
+        {
+            throw new ArgumentException("L’identifiant de vidéo YouTube est invalide.", nameof(source));
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        return _client.GetVideoStreamsAsync(videoId.ToString(), cancellationToken);
+    }
+
     public async IAsyncEnumerable<MediaItem> GetPlaylistVideosAsync(
         MediaSource source,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
