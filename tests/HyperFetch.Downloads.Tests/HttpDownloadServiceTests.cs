@@ -402,7 +402,18 @@ public sealed class HttpDownloadServiceTests
 
         public void Dispose()
         {
-            Directory.Delete(Path, recursive: true);
+            for (var attempt = 0; ; attempt++)
+            {
+                try
+                {
+                    Directory.Delete(Path, recursive: true);
+                    return;
+                }
+                catch (IOException) when (attempt < 9)
+                {
+                    Thread.Sleep(TimeSpan.FromMilliseconds(100));
+                }
+            }
         }
     }
 
