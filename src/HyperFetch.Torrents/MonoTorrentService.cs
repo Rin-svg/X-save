@@ -32,7 +32,8 @@ public sealed class MonoTorrentService : ITorrentService
             AutoSaveLoadDhtCache = true,
             AutoSaveLoadFastResume = true,
             AutoSaveLoadMagnetLinkMetadata = true,
-            UsePartialFiles = true
+            UsePartialFiles = true,
+            MaximumDownloadRate = (int)Math.Min(_networkOptions.MaximumDownloadRate, int.MaxValue)
         };
         Directory.CreateDirectory(builder.CacheDirectory);
         _engine = new ClientEngine(builder.ToSettings());

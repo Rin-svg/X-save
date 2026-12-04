@@ -12,6 +12,7 @@ using HyperFetch.Core.Downloads;
 using HyperFetch.Core.Catalog;
 using HyperFetch.Core.Torrents;
 using HyperFetch.Downloads;
+using HyperFetch.Infrastructure;
 using HyperFetch.Torrents;
 using Microsoft.Win32;
 using Microsoft.Extensions.Logging;
@@ -27,6 +28,8 @@ public partial class MainViewModel : ObservableObject
     private readonly ITorrentService _torrentService;
     private readonly MediaDownloadViewModel _mediaDownload;
     private readonly HttpClient _httpClient;
+    private readonly HttpDownloadOptions _httpDownloadOptions;
+    private readonly DownloadScheduler _downloadScheduler;
     private readonly ILogger<MainViewModel> _logger;
     private readonly Dispatcher _dispatcher;
     private readonly DispatcherTimer _torrentRefreshTimer;
@@ -52,12 +55,20 @@ public partial class MainViewModel : ObservableObject
         _torrentService = torrentService;
         _mediaDownload = mediaDownload;
         _httpClient = httpClient;
+        _httpDownloadOptions = options;
         _logger = logger;
         Settings = settings;
         Catalog = new CatalogViewModel(catalogSources, loggerFactory.CreateLogger<CatalogViewModel>(), OpenCatalogLinkAsync);
         enableDht = settings.EnableDht;
         enablePeerExchange = settings.EnablePeerExchange;
+        globalMaxDownloadMegabytesPerSecond = settings.GlobalMaxDownloadMegabytesPerSecond;
         _dispatcher = Application.Current?.Dispatcher ?? Dispatcher.CurrentDispatcher;
+        _downloadScheduler = new DownloadScheduler(
+            async (source, cancellationToken) =>
+            {
+                await _dispatcher.InvokeAsync(() => AddDownloadFromUrl(source.AbsoluteUri));
+            },
+            () => _dispatcher.Invoke(PauseDownloads));
         var torrentRefreshTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         torrentRefreshTimer.Tick += (_, _) => RefreshTorrents();
         torrentRefreshTimer.Start();
@@ -91,6 +102,15 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     private string historySearchText = string.Empty;
+
+    [ObservableProperty]
+    private int globalMaxDownloadMegabytesPerSecond;
+
+    [ObservableProperty]
+    private string scheduledStart = string.Empty;
+
+    [ObservableProperty]
+    private string scheduledStop = string.Empty;
 
     [ObservableProperty]
     private TorrentSnapshot? selectedTorrent;
@@ -156,6 +176,44 @@ public partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private void ScheduleDownload()
+    {
+        if (!Uri.TryCreate(Url, UriKind.Absolute, out var source) ||
+            (source.Scheme != Uri.UriSchemeHttp && source.Scheme != Uri.UriSchemeHttps))
+        {
+            Status = "Saisissez une URL HTTP ou HTTPS valide.";
+            return;
+        }
+
+        if (!DateTimeOffset.TryParse(ScheduledStart, out var start))
+        {
+            Status = "Heure de début invalide.";
+            return;
+        }
+
+        DateTimeOffset? stop = null;
+        if (!string.IsNullOrWhiteSpace(ScheduledStop))
+        {
+            if (!DateTimeOffset.TryParse(ScheduledStop, out var parsedStop))
+            {
+                Status = "Heure d'arrêt invalide.";
+                return;
+            }
+
+            stop = parsedStop;
+        }
+
+        if (stop is not null && stop <= start)
+        {
+            Status = "La fin doit être postérieure au début.";
+            return;
+        }
+
+        _downloadScheduler.SetSchedule(new DownloadSchedule(source, start, stop));
+        Status = $"Téléchargement planifié pour {start:G}.";
+    }
+
+    [RelayCommand]
     private void RepeatSelectedHistoryDownload()
     {
         if (SelectedHistoryEntry is { } entry)
@@ -193,6 +251,29 @@ public partial class MainViewModel : ObservableObject
     partial void OnEnableDhtChanged(bool value) => SaveTorrentNetworkOptions();
 
     partial void OnEnablePeerExchangeChanged(bool value) => SaveTorrentNetworkOptions();
+
+    partial void OnGlobalMaxDownloadMegabytesPerSecondChanged(int value) => SaveDownloadLimit();
+
+    private void SaveDownloadLimit()
+    {
+        Settings.GlobalMaxDownloadMegabytesPerSecond = GlobalMaxDownloadMegabytesPerSecond;
+        try
+        {
+            Settings.Save();
+            _httpDownloadOptions.GlobalMaxDownloadBytesPerSecond =
+                checked((long)GlobalMaxDownloadMegabytesPerSecond * 1024 * 1024);
+            _torrentService.ConfigureNetworkOptions(Settings.CreateTorrentNetworkOptions());
+            Status = GlobalMaxDownloadMegabytesPerSecond == 0
+                ? "Limite globale désactivée."
+                : $"Limite globale réglée sur {GlobalMaxDownloadMegabytesPerSecond} Mo/s.";
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                           ArgumentException or InvalidDataException)
+        {
+            Status = $"Impossible d'enregistrer la limite : {exception.Message}";
+            _logger.LogError(exception, "Could not save download limit");
+        }
+    }
 
     private void SaveTorrentNetworkOptions()
     {
@@ -721,6 +802,7 @@ public partial class MainViewModel : ObservableObject
     public async Task StopAsync()
     {
         _torrentRefreshTimer.Stop();
+        _downloadScheduler.Dispose();
         _queue.Writer.TryComplete();
         _shutdown.Cancel();
         foreach (var active in _activeDownloads.Values)

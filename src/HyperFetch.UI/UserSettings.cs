@@ -21,6 +21,8 @@ public sealed record UserSettings
 
     public int MaxConnections { get; init; } = 8;
 
+    public int GlobalMaxDownloadMegabytesPerSecond { get; set; }
+
     public bool EnableDht { get; set; } = true;
 
     public bool EnablePeerExchange { get; set; } = true;
@@ -58,11 +60,13 @@ public sealed record UserSettings
     public HttpDownloadOptions CreateDownloadOptions() => new()
     {
         MaxConcurrentDownloads = MaxConcurrentDownloads,
-        MaxConnections = MaxConnections
+        MaxConnections = MaxConnections,
+        GlobalMaxDownloadBytesPerSecond = checked((long)GlobalMaxDownloadMegabytesPerSecond * 1024 * 1024)
     };
 
     public TorrentNetworkOptions CreateTorrentNetworkOptions() =>
-        new(EnableDht, EnablePeerExchange);
+        new(EnableDht, EnablePeerExchange,
+            checked((long)GlobalMaxDownloadMegabytesPerSecond * 1024 * 1024));
 
     private void Validate()
     {
@@ -75,6 +79,12 @@ public sealed record UserSettings
         if (MaxConnections is < 1 or > 64)
         {
             throw new InvalidDataException("MaxConnections doit être compris entre 1 et 64.");
+        }
+
+        if (GlobalMaxDownloadMegabytesPerSecond is < 0 or > 10000)
+        {
+            throw new InvalidDataException(
+                "GlobalMaxDownloadMegabytesPerSecond doit être compris entre 0 et 10000.");
         }
 
         _ = Path.GetFullPath(DownloadDirectory);

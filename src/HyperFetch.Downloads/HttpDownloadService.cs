@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
@@ -18,12 +19,53 @@ public sealed class HttpDownloadService : IDownloadService
     private readonly HttpClient _httpClient;
     private readonly HttpDownloadOptions _options;
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _downloadLocks = new(StringComparer.OrdinalIgnoreCase);
+    private readonly object _throttleLock = new();
+    private readonly Stopwatch _throttleClock = Stopwatch.StartNew();
+    private double _availableThrottleBytes;
 
     public HttpDownloadService(HttpClient httpClient, HttpDownloadOptions? options = null)
     {
         _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
         _options = options ?? new HttpDownloadOptions();
         _options.Validate();
+    }
+
+    private async Task WaitForBandwidthAsync(int bytes, CancellationToken cancellationToken)
+    {
+        var limit = _options.GlobalMaxDownloadBytesPerSecond;
+        if (limit <= 0)
+        {
+            return;
+        }
+
+        while (true)
+        {
+            int delayMilliseconds;
+            lock (_throttleLock)
+            {
+                var elapsedMilliseconds = _throttleClock.ElapsedMilliseconds;
+                if (elapsedMilliseconds > 0)
+                {
+                    _throttleClock.Restart();
+                    _availableThrottleBytes = Math.Min(
+                        limit,
+                        _availableThrottleBytes + (limit * elapsedMilliseconds / 1000d));
+                }
+
+                if (_availableThrottleBytes >= bytes)
+                {
+                    _availableThrottleBytes -= bytes;
+                    return;
+                }
+
+                delayMilliseconds = (int)Math.Clamp(
+                    Math.Ceiling((bytes - _availableThrottleBytes) * 1000d / limit),
+                    1,
+                    1000);
+            }
+
+            await Task.Delay(delayMilliseconds, cancellationToken).ConfigureAwait(false);
+        }
     }
 
     public async Task<DownloadResult> DownloadAsync(
@@ -388,6 +430,8 @@ public sealed class HttpDownloadService : IDownloadService
                     throw new InvalidDataException("Le serveur a interrompu un segment avant son terme.");
                 }
 
+                await WaitForBandwidthAsync(bytesRead, cancellationToken).ConfigureAwait(false);
+
                 await RandomAccess.WriteAsync(
                     outputHandle,
                     buffer.AsMemory(0, bytesRead),
@@ -466,6 +510,7 @@ public sealed class HttpDownloadService : IDownloadService
                         break;
                     }
 
+                    await WaitForBandwidthAsync(bytesRead, cancellationToken).ConfigureAwait(false);
                     await output.WriteAsync(buffer.AsMemory(0, bytesRead), cancellationToken).ConfigureAwait(false);
                     bytesReceived += bytesRead;
                     progress?.Report(new DownloadProgress(
