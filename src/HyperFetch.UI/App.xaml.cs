@@ -51,6 +51,13 @@ public partial class App : Application
         };
         MainWindow = window;
         window.Show();
+        var viewModel = (MainViewModel)window.DataContext;
+        await viewModel.RestoreResumableDownloadsAsync(
+            Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                "Downloads",
+                "HyperFetch"));
+        await viewModel.RestoreTorrentsAsync();
     }
 
     protected override async void OnExit(ExitEventArgs e)
@@ -58,7 +65,14 @@ public partial class App : Application
         if (_host is not null)
         {
             await _host.StopAsync();
-            _host.Dispose();
+            if (_host is IAsyncDisposable asyncHost)
+            {
+                await asyncHost.DisposeAsync();
+            }
+            else
+            {
+                _host.Dispose();
+            }
         }
 
         base.OnExit(e);
