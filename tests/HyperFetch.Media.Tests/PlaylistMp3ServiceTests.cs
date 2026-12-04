@@ -21,12 +21,14 @@ public sealed class PlaylistMp3ServiceTests
         var converter = new FfmpegMp3Converter("ffmpeg.exe", runner);
         var service = new PlaylistMp3Service(catalog, downloader, converter);
         using var directory = new TemporaryDirectory();
+        var progress = new RecordingProgress<PlaylistMp3Progress>();
 
         var conversions = await service.ConvertSelectedAsync(
             new MediaSource("PL1234567890", MediaSourceKind.Playlist),
             new HashSet<string>(["abcdefghijk", "lmnopqrstuv", "wxyzABCDEFG"], StringComparer.Ordinal),
             directory.Path,
-            192);
+            192,
+            progress: progress);
 
         Assert.Equal(3, conversions.Count);
         Assert.True(conversions[0].Succeeded);
@@ -37,6 +39,17 @@ public sealed class PlaylistMp3ServiceTests
         Assert.Equal("003 - Third.mp3", Path.GetFileName(conversions[2].FilePath));
         Assert.Equal(3, downloader.DownloadedVideoIds.Count);
         Assert.All(downloader.TemporaryAudioPaths, path => Assert.False(File.Exists(path)));
+        Assert.Equal(
+            [
+                PlaylistMp3ProgressState.Downloading,
+                PlaylistMp3ProgressState.Completed,
+                PlaylistMp3ProgressState.Downloading,
+                PlaylistMp3ProgressState.Failed,
+                PlaylistMp3ProgressState.Downloading,
+                PlaylistMp3ProgressState.Completed
+            ],
+            progress.Items.Select(item => item.State));
+        Assert.Equal(3, progress.Items[^1].CompletedCount);
     }
 
     [Fact]
@@ -102,6 +115,13 @@ public sealed class PlaylistMp3ServiceTests
                 await Task.Yield();
             }
         }
+    }
+
+    private sealed class RecordingProgress<T> : IProgress<T>
+    {
+        public List<T> Items { get; } = [];
+
+        public void Report(T value) => Items.Add(value);
     }
 
     private sealed class FakePlaylistAudioDownloader : IPlaylistAudioDownloader

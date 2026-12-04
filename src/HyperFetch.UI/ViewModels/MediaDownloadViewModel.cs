@@ -23,6 +23,9 @@ public partial class MediaDownloadViewModel : ObservableObject
     private YtDlpMediaDownloader? _ytDlpDownloader;
     private bool _isGenericMedia;
     private YtDlpMediaInfo? _ytDlpMedia;
+    private MediaSource? _currentPlaylist;
+    private CancellationTokenSource? _playlistDownloadCancellation;
+    private int _completedPlaylistVideos;
 
     public MediaDownloadViewModel(
         IMediaCatalog mediaCatalog,
@@ -47,6 +50,7 @@ public partial class MediaDownloadViewModel : ObservableObject
 
     public ObservableCollection<MediaStreamChoiceViewModel> AudioChoices { get; } = [];
     public ObservableCollection<MediaStreamChoiceViewModel> VideoChoices { get; } = [];
+    public ObservableCollection<PlaylistVideoViewModel> PlaylistVideos { get; } = [];
 
     [ObservableProperty]
     private string mediaUrl = string.Empty;
@@ -67,7 +71,27 @@ public partial class MediaDownloadViewModel : ObservableObject
     private bool isBusy;
 
     [ObservableProperty]
+    private bool isPlaylistMode;
+
+    [ObservableProperty]
+    private int playlistBitrateKbps = 192;
+
+    [ObservableProperty]
+    private double playlistProgress;
+
+    [ObservableProperty]
+    private string playlistName = string.Empty;
+
+    [ObservableProperty]
     private string mediaStatus = "Collez un lien YouTube, Facebook ou TikTok pour afficher les options disponibles.";
+
+    public bool IsVideoMode => !IsPlaylistMode;
+
+    public string LoadButtonLabel => IsPlaylistUrl(MediaUrl) ? "Charger la playlist" : "Charger la vidéo";
+
+    public IReadOnlyList<int> PlaylistBitrates => [128, 192, 256, 320];
+
+    public int SelectedPlaylistVideoCount => PlaylistVideos.Count(video => video.IsSelected);
 
     public string DurationText => CurrentVideo?.Duration is { } duration
         ? duration.ToString(@"hh\:mm\:ss")
@@ -83,6 +107,33 @@ public partial class MediaDownloadViewModel : ObservableObject
     {
         LoadVideoCommand.NotifyCanExecuteChanged();
         DownloadSelectedCommand.NotifyCanExecuteChanged();
+        CancelPlaylistDownloadCommand.NotifyCanExecuteChanged();
+    }
+
+    partial void OnIsPlaylistModeChanged(bool value)
+    {
+        OnPropertyChanged(nameof(IsVideoMode));
+        OnPropertyChanged(nameof(LoadButtonLabel));
+        DownloadSelectedCommand.NotifyCanExecuteChanged();
+    }
+
+    partial void OnPlaylistBitrateKbpsChanged(int value)
+    {
+        if (value is not (128 or 192 or 256 or 320))
+        {
+            PlaylistBitrateKbps = 192;
+        }
+    }
+
+    private void OnPlaylistVideoPropertyChanged(
+        object? sender,
+        System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(PlaylistVideoViewModel.IsSelected))
+        {
+            OnPropertyChanged(nameof(SelectedPlaylistVideoCount));
+            DownloadSelectedCommand.NotifyCanExecuteChanged();
+        }
     }
 
     [RelayCommand(CanExecute = nameof(CanLoadVideo))]
@@ -95,10 +146,25 @@ public partial class MediaDownloadViewModel : ObservableObject
         SelectedAudioChoice = null;
         SelectedVideoChoice = null;
         _videoAudioStream = null;
+        _currentPlaylist = null;
+        PlaylistVideos.Clear();
+        OnPropertyChanged(nameof(SelectedPlaylistVideoCount));
+        IsPlaylistMode = false;
+        PlaylistProgress = 0;
+        PlaylistName = string.Empty;
         MediaStatus = "Chargement des informations et des qualités disponibles…";
 
         try
         {
+            var youtubeSource = IsYoutubeUrl(MediaUrl)
+                ? YoutubeSourceParser.Parse(MediaUrl)
+                : null;
+            if (youtubeSource?.Kind == MediaSourceKind.Playlist)
+            {
+                await LoadPlaylistAsync(youtubeSource);
+                return;
+            }
+
             if (!IsYoutubeUrl(MediaUrl))
             {
                 _isGenericMedia = true;
@@ -205,6 +271,7 @@ public partial class MediaDownloadViewModel : ObservableObject
         catch (Exception exception)
         {
             if (IsYoutubeUrl(MediaUrl) &&
+                !IsPlaylistUrl(MediaUrl) &&
                 exception is not ArgumentException)
             {
                 try
@@ -239,6 +306,41 @@ public partial class MediaDownloadViewModel : ObservableObject
         }
     }
 
+    private async Task LoadPlaylistAsync(MediaSource source)
+    {
+        IsPlaylistMode = true;
+        _isGenericMedia = false;
+        _currentPlaylist = source;
+        MediaStatus = "Récupération des vidéos de la playlist…";
+
+        var index = 0;
+        var videoIds = new HashSet<string>(StringComparer.Ordinal);
+        await foreach (var video in _mediaCatalog.GetPlaylistVideosAsync(source)
+                           .WithCancellation(CancellationToken.None))
+        {
+            if (!videoIds.Add(video.Id))
+            {
+                continue;
+            }
+
+            index++;
+            var item = new PlaylistVideoViewModel(video, index);
+            item.PropertyChanged += OnPlaylistVideoPropertyChanged;
+            PlaylistVideos.Add(item);
+            MediaStatus = $"{index} vidéo(s) trouvée(s)…";
+        }
+
+        if (PlaylistVideos.Count == 0)
+        {
+            throw new InvalidOperationException("Cette playlist ne contient aucune vidéo accessible.");
+        }
+
+        PlaylistName = $"Playlist — {PlaylistVideos.Count} vidéo(s)";
+        CurrentVideo = new MediaItem(source.Id, PlaylistName, "YouTube", null, null);
+        OnPropertyChanged(nameof(SelectedPlaylistVideoCount));
+        MediaStatus = $"{PlaylistVideos.Count} vidéo(s) chargée(s). Choisissez celles à convertir en MP3.";
+    }
+
     [RelayCommand]
     private void SelectAudioChoice(MediaStreamChoiceViewModel? choice)
     {
@@ -260,6 +362,27 @@ public partial class MediaDownloadViewModel : ObservableObject
 
         SelectedVideoChoice = choice;
     }
+
+    [RelayCommand]
+    private void SelectAllPlaylistVideos()
+    {
+        foreach (var video in PlaylistVideos)
+        {
+            video.IsSelected = true;
+        }
+    }
+
+    [RelayCommand]
+    private void DeselectAllPlaylistVideos()
+    {
+        foreach (var video in PlaylistVideos)
+        {
+            video.IsSelected = false;
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanCancelPlaylistDownload))]
+    private void CancelPlaylistDownload() => _playlistDownloadCancellation?.Cancel();
 
     private void LoadGenericChoices(YtDlpMediaInfo media)
     {
@@ -348,6 +471,23 @@ public partial class MediaDownloadViewModel : ObservableObject
                uri.Host.Equals("youtu.be", StringComparison.OrdinalIgnoreCase);
     }
 
+    private static bool IsPlaylistUrl(string value)
+    {
+        if (!IsYoutubeUrl(value))
+        {
+            return false;
+        }
+
+        try
+        {
+            return YoutubeSourceParser.Parse(value).Kind == MediaSourceKind.Playlist;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+    }
+
     [RelayCommand]
     private void BrowseDestination()
     {
@@ -379,6 +519,12 @@ public partial class MediaDownloadViewModel : ObservableObject
         try
         {
             Directory.CreateDirectory(DestinationDirectory);
+
+            if (IsPlaylistMode)
+            {
+                await DownloadPlaylistAsync();
+                return;
+            }
 
             if (_isGenericMedia && _ytDlpDownloader is not null)
             {
@@ -455,18 +601,127 @@ public partial class MediaDownloadViewModel : ObservableObject
         }
     }
 
+    private async Task DownloadPlaylistAsync()
+    {
+        var selectedVideos = PlaylistVideos.Where(video => video.IsSelected).ToArray();
+        if (_currentPlaylist is null || selectedVideos.Length == 0)
+        {
+            MediaStatus = "Sélectionnez au moins une vidéo de la playlist.";
+            return;
+        }
+
+        var ffmpegPath = FfmpegLocator.FindExecutable(AppContext.BaseDirectory);
+        var playlistService = new PlaylistMp3Service(
+            _mediaCatalog,
+            new YoutubeExplodePlaylistAudioDownloader(_downloadService),
+            new FfmpegMp3Converter(ffmpegPath, _ffmpegProcessRunner));
+        using var cancellation = new CancellationTokenSource();
+        _playlistDownloadCancellation = cancellation;
+        CancelPlaylistDownloadCommand.NotifyCanExecuteChanged();
+        _completedPlaylistVideos = 0;
+        PlaylistProgress = 0;
+        foreach (var video in selectedVideos)
+        {
+            video.Status = "En attente";
+            video.FilePath = null;
+            video.Error = null;
+        }
+
+        var selectedIds = selectedVideos
+            .Select(video => video.Video.Id)
+            .ToHashSet(StringComparer.Ordinal);
+        var progress = new Progress<PlaylistMp3Progress>(UpdatePlaylistProgress);
+        MediaStatus = $"Préparation de {selectedVideos.Length} fichier(s) MP3…";
+
+        try
+        {
+            var results = await playlistService.ConvertSelectedAsync(
+                _currentPlaylist,
+                selectedIds,
+                DestinationDirectory,
+                PlaylistBitrateKbps,
+                cancellation.Token,
+                progress);
+            var succeeded = results.Count(result => result.Succeeded);
+            var failed = results.Count - succeeded;
+            foreach (var result in results.Where(result => !result.Succeeded))
+            {
+                _logger.LogWarning(
+                    result.Error,
+                    "Could not download playlist video {VideoId}: {Title}",
+                    result.Video.Id,
+                    result.Video.Title);
+            }
+
+            PlaylistProgress = 100;
+            MediaStatus = failed == 0
+                ? $"Terminé : {succeeded} fichier(s) MP3 créé(s) dans « {DestinationDirectory} »."
+                : $"Téléchargement partiel : {succeeded} réussi(s), {failed} en échec. Consultez l’état de chaque vidéo.";
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            foreach (var video in selectedVideos.Where(video =>
+                         video.Status is "En attente" or "Téléchargement / conversion…"))
+            {
+                video.Status = "Annulé";
+            }
+
+            MediaStatus = $"Téléchargement annulé après {_completedPlaylistVideos} vidéo(s) traitée(s).";
+        }
+        catch (Exception exception)
+        {
+            MediaStatus = $"Échec du téléchargement de la playlist : {exception.Message}";
+            _logger.LogError(exception, "Could not download YouTube playlist {PlaylistId}", _currentPlaylist.Id);
+        }
+        finally
+        {
+            _playlistDownloadCancellation = null;
+            CancelPlaylistDownloadCommand.NotifyCanExecuteChanged();
+        }
+
+        void UpdatePlaylistProgress(PlaylistMp3Progress report)
+        {
+            foreach (var item in selectedVideos.Where(item => item.Video.Id == report.Video.Id))
+            {
+                item.Status = report.State switch
+                {
+                    PlaylistMp3ProgressState.Downloading => "Téléchargement / conversion…",
+                    PlaylistMp3ProgressState.Completed => "Terminé",
+                    PlaylistMp3ProgressState.Failed => "Échec",
+                    _ => item.Status
+                };
+                item.FilePath = report.FilePath;
+                item.Error = report.Error?.Message;
+            }
+
+            if (report.State is PlaylistMp3ProgressState.Completed or PlaylistMp3ProgressState.Failed)
+            {
+                _completedPlaylistVideos = report.CompletedCount;
+                PlaylistProgress = report.TotalCount == 0
+                    ? 0
+                    : report.CompletedCount * 100d / report.TotalCount;
+            }
+        }
+    }
+
     private bool CanLoadVideo() => !IsBusy && !string.IsNullOrWhiteSpace(MediaUrl);
 
     private bool CanDownloadSelected() =>
         !IsBusy &&
         CurrentVideo is not null &&
-        (SelectedAudioChoice is not null ||
-         (SelectedVideoChoice is not null && _videoAudioStream is not null)) &&
+        (IsPlaylistMode
+            ? SelectedPlaylistVideoCount > 0
+            : SelectedAudioChoice is not null ||
+              (SelectedVideoChoice is not null && (_videoAudioStream is not null || _isGenericMedia))) &&
         !string.IsNullOrWhiteSpace(DestinationDirectory);
+
+    private bool CanCancelPlaylistDownload() =>
+        IsBusy && IsPlaylistMode && _playlistDownloadCancellation is not null;
 
     partial void OnMediaUrlChanged(string value)
     {
         LoadVideoCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(LoadButtonLabel));
         if (CurrentVideo is not null)
         {
             CurrentVideo = null;
@@ -475,8 +730,15 @@ public partial class MediaDownloadViewModel : ObservableObject
             SelectedAudioChoice = null;
             SelectedVideoChoice = null;
             _videoAudioStream = null;
-            MediaStatus = "Le lien a changé. Rechargez la vidéo pour afficher ses options.";
         }
+
+        _currentPlaylist = null;
+        PlaylistVideos.Clear();
+        IsPlaylistMode = false;
+        PlaylistProgress = 0;
+        PlaylistName = string.Empty;
+        OnPropertyChanged(nameof(SelectedPlaylistVideoCount));
+        MediaStatus = "Le lien a changé. Rechargez la vidéo ou la playlist pour afficher ses options.";
     }
 
     partial void OnSelectedAudioChoiceChanged(MediaStreamChoiceViewModel? value) =>

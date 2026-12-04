@@ -13,6 +13,7 @@
         FontSize="13"
         Loaded="OnWindowLoaded">
     <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
         <Storyboard x:Key="LoaderPulse" RepeatBehavior="Forever">
             <DoubleAnimation Storyboard.TargetName="PillOneMotion"
                              Storyboard.TargetProperty="Y"
@@ -564,11 +565,12 @@
                                     <Button x:Name="LoadMediaButton" Grid.Column="1"
                                             Style="{StaticResource PrimaryButton}"
                                             Command="{Binding MediaDownload.LoadVideoCommand}"
-                                            Content="Charger la vidéo" />
+                                            Content="{Binding MediaDownload.LoadButtonLabel}" />
                                 </Grid>
                             </Border>
 
-                            <Grid Grid.Row="1" Margin="0,0,0,12">
+                            <Grid Grid.Row="1" Margin="0,0,0,12"
+                                  Visibility="{Binding MediaDownload.IsVideoMode, Converter={StaticResource BooleanToVisibilityConverter}}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="130" />
                                     <ColumnDefinition Width="*" />
@@ -609,7 +611,8 @@
                                 </StackPanel>
                             </Grid>
 
-                            <Grid Grid.Row="2">
+                            <Grid Grid.Row="2"
+                                  Visibility="{Binding MediaDownload.IsVideoMode, Converter={StaticResource BooleanToVisibilityConverter}}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="12" />
@@ -701,7 +704,8 @@
                                 </Border>
                             </Grid>
 
-                            <Grid Grid.Row="3" Margin="0,12,0,0">
+                            <Grid Grid.Row="3" Margin="0,12,0,0"
+                                  Visibility="{Binding MediaDownload.IsVideoMode, Converter={StaticResource BooleanToVisibilityConverter}}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
@@ -714,6 +718,119 @@
                                         Style="{StaticResource PrimaryButton}"
                                         Command="{Binding MediaDownload.DownloadSelectedCommand}"
                                         Content="Télécharger la sélection" />
+                            </Grid>
+
+                            <Grid Grid.Row="1" Grid.RowSpan="3" Margin="0,0,0,0"
+                                  Visibility="{Binding MediaDownload.IsPlaylistMode, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+
+                                <Border Grid.Row="0" Style="{StaticResource CardSurface}"
+                                        Padding="13,10" Margin="0,0,0,10">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding MediaDownload.PlaylistName}"
+                                                       FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding MediaDownload.SelectedPlaylistVideoCount, StringFormat={}{0} sélectionnée(s)}"
+                                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                                       FontSize="10" Margin="0,3,0,0" />
+                                        </StackPanel>
+                                        <Button Grid.Column="1" Style="{StaticResource ActionButton}"
+                                                Padding="9,7" Margin="0,0,7,0"
+                                                Command="{Binding MediaDownload.SelectAllPlaylistVideosCommand}"
+                                                Content="Tout sélectionner" />
+                                        <Button Grid.Column="2" Style="{StaticResource ActionButton}"
+                                                Padding="9,7" Margin="0,0,10,0"
+                                                Command="{Binding MediaDownload.DeselectAllPlaylistVideosCommand}"
+                                                Content="Tout désélectionner" />
+                                        <StackPanel Grid.Column="3" Orientation="Horizontal"
+                                                    VerticalAlignment="Center">
+                                            <TextBlock Text="MP3" FontSize="10"
+                                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                                       VerticalAlignment="Center" Margin="0,0,6,0" />
+                                            <ComboBox Width="82" Height="30"
+                                                      ItemsSource="{Binding MediaDownload.PlaylistBitrates}"
+                                                      SelectedItem="{Binding MediaDownload.PlaylistBitrateKbps, UpdateSourceTrigger=PropertyChanged}" />
+                                            <TextBlock Text="kbit/s" FontSize="10"
+                                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                                       VerticalAlignment="Center" Margin="5,0,0,0" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+
+                                <DataGrid Grid.Row="1"
+                                          ItemsSource="{Binding MediaDownload.PlaylistVideos}"
+                                          AutoGenerateColumns="False"
+                                          IsReadOnly="False" CanUserAddRows="False"
+                                          SelectionMode="Single"
+                                          EnableRowVirtualization="True"
+                                          VirtualizingPanel.IsVirtualizing="True"
+                                          VirtualizingPanel.VirtualizationMode="Recycling"
+                                          ScrollViewer.CanContentScroll="True">
+                                    <DataGrid.Columns>
+                                        <DataGridCheckBoxColumn Header="DL"
+                                                                Binding="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}"
+                                                                IsReadOnly="False" Width="42" />
+                                        <DataGridTextColumn Header="#" Binding="{Binding IndexText}"
+                                                            IsReadOnly="True" Width="42" />
+                                        <DataGridTextColumn Header="TITRE"
+                                                            Binding="{Binding Video.Title}"
+                                                            IsReadOnly="True" Width="2.4*" />
+                                        <DataGridTextColumn Header="DURÉE"
+                                                            Binding="{Binding DurationText}"
+                                                            IsReadOnly="True" Width="0.8*" />
+                                        <DataGridTemplateColumn Header="ÉTAT" IsReadOnly="True" Width="1.2*">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding Status}"
+                                                               ToolTip="{Binding Details}"
+                                                               TextTrimming="CharacterEllipsis" />
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+
+                                <Grid Grid.Row="2" Margin="0,10,0,0">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Text="{Binding MediaDownload.MediaStatus}"
+                                               Foreground="{StaticResource TextSecondaryBrush}"
+                                               FontSize="10" TextTrimming="CharacterEllipsis"
+                                               Margin="2,0,0,7" />
+                                    <Grid Grid.Row="1">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <ProgressBar Height="7" Minimum="0" Maximum="100"
+                                                     Value="{Binding MediaDownload.PlaylistProgress}"
+                                                     VerticalAlignment="Center"
+                                                     Background="#1B2A31"
+                                                     Foreground="{StaticResource AccentBrush}" />
+                                        <Button Grid.Column="1" Style="{StaticResource ActionButton}"
+                                                Padding="11,8" Margin="8,0,0,0"
+                                                Command="{Binding MediaDownload.CancelPlaylistDownloadCommand}"
+                                                Content="Annuler" />
+                                        <Button x:Name="PlaylistDownloadButton" Grid.Column="2"
+                                                Style="{StaticResource PrimaryButton}"
+                                                Padding="13,8" Margin="8,0,0,0"
+                                                Command="{Binding MediaDownload.DownloadSelectedCommand}"
+                                                Content="Télécharger la sélection en MP3" />
+                                    </Grid>
+                                </Grid>
                             </Grid>
                         </Grid>
                     </TabItem>

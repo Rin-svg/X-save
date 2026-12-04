@@ -23,7 +23,8 @@ public sealed class PlaylistMp3Service
         IReadOnlySet<string> selectedVideoIds,
         string destinationDirectory,
         int bitrateKbps,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        IProgress<PlaylistMp3Progress>? progress = null)
     {
         ArgumentNullException.ThrowIfNull(playlist);
         ArgumentNullException.ThrowIfNull(selectedVideoIds);
@@ -44,6 +45,7 @@ public sealed class PlaylistMp3Service
         var conversions = new List<PlaylistMp3Conversion>();
         var foundVideoIds = new HashSet<string>(StringComparer.Ordinal);
         var playlistIndex = 0;
+        var completedCount = 0;
         await foreach (var video in _catalog.GetPlaylistVideosAsync(playlist, cancellationToken)
             .WithCancellation(cancellationToken)
             .ConfigureAwait(false))
@@ -55,12 +57,28 @@ public sealed class PlaylistMp3Service
             }
 
             foundVideoIds.Add(video.Id);
-            conversions.Add(await ConvertOneAsync(
+            progress?.Report(new PlaylistMp3Progress(
+                video,
+                completedCount,
+                selectedVideoIds.Count,
+                PlaylistMp3ProgressState.Downloading));
+            var conversion = await ConvertOneAsync(
                 video,
                 playlistIndex,
                 destinationDirectory,
                 bitrateKbps,
-                cancellationToken).ConfigureAwait(false));
+                cancellationToken).ConfigureAwait(false);
+            conversions.Add(conversion);
+            completedCount++;
+            progress?.Report(new PlaylistMp3Progress(
+                video,
+                completedCount,
+                selectedVideoIds.Count,
+                conversion.Succeeded
+                    ? PlaylistMp3ProgressState.Completed
+                    : PlaylistMp3ProgressState.Failed,
+                conversion.FilePath,
+                conversion.Error));
         }
 
         var missingSelections = selectedVideoIds.Except(foundVideoIds, StringComparer.Ordinal).ToArray();
