@@ -7,6 +7,7 @@ using System.Windows.Threading;
 using HyperFetch.Core.Downloads;
 using HyperFetch.Core.AI;
 using HyperFetch.Core.Media;
+using HyperFetch.Core.Sharing;
 using HyperFetch.Core.Torrents;
 using HyperFetch.Core.Catalog;
 using HyperFetch.Catalog;
@@ -80,6 +81,9 @@ public partial class App : Application
                     Timeout = TimeSpan.FromMinutes(2)
                 });
                 services.AddSingleton<IDownloadService, HttpDownloadService>();
+                services.AddSingleton<ILocalFileSharingService>(serviceProvider =>
+                    new LocalFileSharingService(
+                        serviceProvider.GetRequiredService<ILogger<LocalFileSharingService>>()));
                 services.AddSingleton<ICatalogSource, RssAtomCatalogSource>();
                 services.AddSingleton<ICatalogSource, HtmlCatalogSource>();
                 services.AddSingleton<ITorrentService>(serviceProvider =>
@@ -101,6 +105,7 @@ public partial class App : Application
                         FfmpegLocator.FindExecutable(AppContext.BaseDirectory),
                         serviceProvider.GetRequiredService<IFfmpegProcessRunner>())));
                 services.AddTransient<MediaDownloadViewModel>();
+                services.AddTransient<LocalSharingViewModel>();
                 services.AddTransient<MainViewModel>();
             })
             .Build();
@@ -114,6 +119,7 @@ public partial class App : Application
         MainWindow = window;
         window.Show();
         var viewModel = (MainViewModel)window.DataContext;
+        await viewModel.LocalSharing.StartAsync();
         await viewModel.RestoreResumableDownloadsAsync(
             settings.DownloadDirectory);
         await viewModel.RestoreTorrentsAsync();

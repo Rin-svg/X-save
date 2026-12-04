@@ -8,8 +8,10 @@ using HyperFetch.Core.AI;
 using HyperFetch.Core.Catalog;
 using HyperFetch.Core.Downloads;
 using HyperFetch.Core.Media;
+using HyperFetch.Core.Sharing;
 using HyperFetch.Core.Torrents;
 using HyperFetch.Downloads;
+using HyperFetch.Infrastructure;
 using HyperFetch.Media;
 using HyperFetch.UI;
 using HyperFetch.UI.ViewModels;
@@ -283,6 +285,10 @@ public sealed class CatalogEndToEndTests
             torrentService,
             sources,
             mediaDownload,
+            new LocalSharingViewModel(
+                new LocalFileSharingService(NullLogger<LocalFileSharingService>.Instance, discoveryPort: 0),
+                settings,
+                NullLogger<LocalSharingViewModel>.Instance),
             httpClient,
             // Keep the worker idle so the test observes routing without starting downloads.
             new HttpDownloadOptions { MaxConcurrentDownloads = 0 },

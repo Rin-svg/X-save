@@ -251,7 +251,9 @@ Par conséquent :
 - [ ] L'historique survit à un redémarrage et à une fermeture brutale.
 - [ ] Le script d'audit des motifs dangereux ne remonte aucune alerte non justifiée.
 
-**Avancement J5 (premier incrément) :** les téléchargements HTTP terminés sont enregistrés dans une base SQLite persistante ; l’écran Historique permet de rechercher par URL ou chemin, relancer un téléchargement et ouvrir son dossier. Des tests vérifient la recherche, l’ordre chronologique, le rejet des entrées invalides et la lecture après réouverture de la base. La limitation de débit partagée, la planification, l’historique des torrents et médias, les notifications et l’audit final restent à réaliser.
+**Avancement J5 (premier incrément) :** les téléchargements HTTP terminés sont enregistrés dans une base SQLite persistante ; l’écran Historique permet de rechercher par URL ou chemin, relancer un téléchargement et ouvrir son dossier. Le partage local découvre les autres instances sur le réseau, publie uniquement les fichiers ajoutés explicitement et permet de les recevoir sans écraser un fichier existant. Des tests couvrent la recherche historique et les échanges de fichiers locaux. La limitation de débit partagée, la planification, l’historique des torrents et médias, les notifications et l’audit final restent à réaliser.
+
+**Partage local :** ouvrez l’onglet « Partage local », choisissez les fichiers à publier, puis sélectionnez un appareil détecté et consultez ses fichiers pour en télécharger un. Les appareils doivent être sur le même réseau local et autoriser la découverte UDP (port 45873) ainsi que les connexions TCP entrantes (port choisi automatiquement). Le transfert est direct, sans chiffrement ni authentification : ne partagez que des fichiers destinés aux personnes présentes sur un réseau privé de confiance.
 
 **X-Save 1.1.0 :** la file HTTP permet de choisir une priorité (haute, normale ou basse) pour chaque téléchargement en attente ; les éléments sont lancés par priorité, en conservant l’ordre d’arrivée à priorité égale. L’onglet Paramètres centralise les dossiers, les limites de transfert, DHT/PEX et la configuration Ollama ; les réglages sont enregistrés explicitement et les options nécessitant un redémarrage sont signalées. L’onglet Médias permet aussi de charger une playlist YouTube, sélectionner ses vidéos et les convertir en MP3 au débit choisi. J3 reste en cours : les validations manuelles de playlist, d’annulation et des cas d’échec restent à compléter.
 
@@ -266,6 +268,7 @@ Par conséquent :
 | **Planification** (heures de début et de fin, action à la fin) | Profiter des heures creuses ; extinction ou mise en veille automatique au retour. |
 | **Choix de qualité et de format** (vidéo, audio) | Indispensable au module YouTube ; réutilisé pour les débits MP3. |
 | **Notifications** (toasts Windows + icône de zone de notification) | Savoir qu'un téléchargement est terminé ou en échec sans garder la fenêtre ouverte. |
+| **Partage local** (découverte des appareils et transfert direct) | Envoyer des fichiers choisis aux autres utilisateurs de X-Save présents sur le même réseau. |
 | **Paramètres persistants** (dossiers, connexions, proxy, limites, thème) | Un comportement identique à chaque lancement, sans toucher aux fichiers. |
 | **Détection de liens dans le presse-papiers** | Geste le plus courant d'IDM : copier un lien, l'application propose de le télécharger. |
 | **Vérification d'intégrité** (SHA-256 / somme fournie) | Détecter un fichier corrompu après une longue reprise. |

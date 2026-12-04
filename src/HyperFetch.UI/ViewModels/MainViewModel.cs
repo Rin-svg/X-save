@@ -29,6 +29,7 @@ public partial class MainViewModel : ObservableObject
     private readonly IDownloadHistoryStore _historyStore;
     private readonly ITorrentService _torrentService;
     private readonly MediaDownloadViewModel _mediaDownload;
+    private readonly LocalSharingViewModel _localSharing;
     private readonly HttpClient _httpClient;
     private readonly HttpDownloadOptions _httpDownloadOptions;
     private readonly ILocalAiService _localAi;
@@ -47,6 +48,7 @@ public partial class MainViewModel : ObservableObject
         ITorrentService torrentService,
         IEnumerable<ICatalogSource> catalogSources,
         MediaDownloadViewModel mediaDownload,
+        LocalSharingViewModel localSharing,
         HttpClient httpClient,
         HttpDownloadOptions options,
         ILocalAiService localAi,
@@ -58,6 +60,7 @@ public partial class MainViewModel : ObservableObject
         _historyStore = historyStore;
         _torrentService = torrentService;
         _mediaDownload = mediaDownload;
+        _localSharing = localSharing;
         _httpClient = httpClient;
         _httpDownloadOptions = options;
         _localAi = localAi;
@@ -96,6 +99,8 @@ public partial class MainViewModel : ObservableObject
     public ObservableCollection<TorrentSnapshot> Torrents { get; } = [];
     public ObservableCollection<TorrentFileSelectionViewModel> TorrentFiles { get; } = [];
     public MediaDownloadViewModel MediaDownload => _mediaDownload;
+
+    public LocalSharingViewModel LocalSharing => _localSharing;
     public IReadOnlyList<DownloadPriority> DownloadPriorities { get; } = Enum.GetValues<DownloadPriority>();
 
     public CatalogViewModel Catalog { get; }
@@ -973,6 +978,7 @@ public partial class MainViewModel : ObservableObject
     public async Task StopAsync()
     {
         _torrentRefreshTimer.Stop();
+        await _localSharing.StopAsync();
         _downloadScheduler.Dispose();
         _shutdown.Cancel();
         foreach (var active in _activeDownloads.Values)

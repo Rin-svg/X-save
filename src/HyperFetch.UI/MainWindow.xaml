@@ -1516,6 +1516,150 @@
                             </Border>
                         </Grid>
                     </TabItem>
+
+                    <TabItem Header="Partage local">
+                        <Grid Margin="0,14,0,0">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <Border Grid.Row="0" Style="{StaticResource CardSurface}"
+                                    Padding="12" Margin="0,0,0,10">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="90" />
+                                    </Grid.RowDefinitions>
+                                    <Grid Grid.Row="0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <TextBlock Text="PARTAGE DE FICHIERS SUR LE RÉSEAU LOCAL"
+                                                       FontSize="9" FontWeight="Bold"
+                                                       Foreground="{StaticResource AccentBrush}" />
+                                            <TextBlock Text="Les fichiers choisis sont accessibles en lecture sur le réseau local. Le destinataire choisit et déclenche leur téléchargement."
+                                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                                       TextWrapping="Wrap" Margin="0,5,12,0" />
+                                        </StackPanel>
+                                        <Button Grid.Column="1" Style="{StaticResource PrimaryButton}"
+                                                Command="{Binding LocalSharing.SelectFilesToShareCommand}"
+                                                Content="Choisir des fichiers à partager" />
+                                    </Grid>
+                                    <TextBlock Grid.Row="1" Text="{Binding LocalSharing.Status}"
+                                               Foreground="{StaticResource TextSecondaryBrush}"
+                                               FontSize="10" Margin="0,8,0,6"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <DataGrid Grid.Row="2" ItemsSource="{Binding LocalSharing.SharedFiles}"
+                                              SelectedItem="{Binding LocalSharing.SelectedSharedFile}"
+                                              AutoGenerateColumns="False"
+                                              IsReadOnly="True" CanUserAddRows="False"
+                                              SelectionMode="Single"
+                                              EnableRowVirtualization="True"
+                                              VirtualizingPanel.IsVirtualizing="True"
+                                              VirtualizingPanel.VirtualizationMode="Recycling">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="MES FICHIERS"
+                                                                Binding="{Binding Name}"
+                                                                Width="*" />
+                                            <DataGridTextColumn Header="TAILLE"
+                                                                Binding="{Binding Length, StringFormat={}{0:N0} octets}"
+                                                                Width="150" />
+                                            <DataGridTemplateColumn Width="Auto">
+                                                <DataGridTemplateColumn.CellTemplate>
+                                                    <DataTemplate>
+                                                        <Button Style="{StaticResource ActionButton}"
+                                                                Padding="8,4"
+                                                                Command="{Binding DataContext.LocalSharing.RemoveSharedFileCommand, RelativeSource={RelativeSource AncestorType={x:Type DataGrid}}}"
+                                                                CommandParameter="{Binding}"
+                                                                Content="Retirer" />
+                                                    </DataTemplate>
+                                                </DataGridTemplateColumn.CellTemplate>
+                                            </DataGridTemplateColumn>
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                </Grid>
+                            </Border>
+                            <Grid Grid.Row="1">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="0.8*" />
+                                    <ColumnDefinition Width="1.2*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Style="{StaticResource CardSurface}"
+                                        Padding="10" Margin="0,0,8,0">
+                                    <Grid>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="*" />
+                                        </Grid.RowDefinitions>
+                                        <DockPanel Grid.Row="0" Margin="2,0,2,8">
+                                            <TextBlock Text="APPAREILS DÉTECTÉS"
+                                                       FontSize="9" FontWeight="Bold"
+                                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                                       VerticalAlignment="Center" />
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource ActionButton}"
+                                                    Padding="8,5"
+                                                    Command="{Binding LocalSharing.RefreshPeersCommand}"
+                                                    Content="Actualiser" />
+                                        </DockPanel>
+                                        <ListBox Grid.Row="1"
+                                                 ItemsSource="{Binding LocalSharing.Peers}"
+                                                 SelectedItem="{Binding LocalSharing.SelectedPeer}"
+                                                 DisplayMemberPath="DisplayName"
+                                                 Background="#101920"
+                                                 BorderBrush="#263A40"
+                                                 Foreground="{StaticResource TextPrimaryBrush}"
+                                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
+                                    </Grid>
+                                </Border>
+                                <Border Grid.Column="1" Style="{StaticResource CardSurface}"
+                                        Padding="10" Margin="8,0,0,0">
+                                    <Grid>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="*" />
+                                        </Grid.RowDefinitions>
+                                        <DockPanel Grid.Row="0" Margin="2,0,2,8">
+                                            <TextBlock Text="FICHIERS DISPONIBLES"
+                                                       FontSize="9" FontWeight="Bold"
+                                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                                       VerticalAlignment="Center" />
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}"
+                                                    Padding="9,6" Margin="6,0,0,0"
+                                                    Command="{Binding LocalSharing.DownloadPeerFileCommand}"
+                                                    IsEnabled="{Binding LocalSharing.IsAvailable}"
+                                                    Content="Télécharger" />
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource ActionButton}"
+                                                    Padding="8,5"
+                                                    Command="{Binding LocalSharing.LoadPeerFilesCommand}"
+                                                    IsEnabled="{Binding LocalSharing.IsAvailable}"
+                                                    Content="Lister les fichiers" />
+                                        </DockPanel>
+                                        <DataGrid Grid.Row="1"
+                                                  ItemsSource="{Binding LocalSharing.PeerFiles}"
+                                                  SelectedItem="{Binding LocalSharing.SelectedPeerFile}"
+                                                  AutoGenerateColumns="False"
+                                                  IsReadOnly="True" CanUserAddRows="False"
+                                                  SelectionMode="Single"
+                                                  EnableRowVirtualization="True"
+                                                  VirtualizingPanel.IsVirtualizing="True"
+                                                  VirtualizingPanel.VirtualizationMode="Recycling">
+                                            <DataGrid.Columns>
+                                                <DataGridTextColumn Header="NOM"
+                                                                    Binding="{Binding Name}"
+                                                                    Width="*" />
+                                                <DataGridTextColumn Header="TAILLE"
+                                                                    Binding="{Binding Length, StringFormat={}{0:N0} octets}"
+                                                                    Width="150" />
+                                            </DataGrid.Columns>
+                                        </DataGrid>
+                                    </Grid>
+                                </Border>
+                            </Grid>
+                        </Grid>
+                    </TabItem>
                 </TabControl>
             </Border>
 
