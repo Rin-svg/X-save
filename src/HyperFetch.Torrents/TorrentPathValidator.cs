@@ -3,6 +3,7 @@ namespace HyperFetch.Torrents;
 public static class TorrentPathValidator
 {
     public const long MaximumTorrentFileSizeBytes = 16 * 1024 * 1024;
+    public const long MaximumTorrentContentSizeBytes = 16L * 1024 * 1024 * 1024 * 1024;
 
     public static void ValidateTorrentFileSize(long length)
     {
@@ -47,6 +48,35 @@ public static class TorrentPathValidator
             {
                 throw new ArgumentException("Torrent refusé : un nom de fichier contient des caractères interdits.", nameof(paths));
             }
+        }
+    }
+
+    public static void ValidateContentSize(IEnumerable<long> fileSizes)
+    {
+        ArgumentNullException.ThrowIfNull(fileSizes);
+
+        long totalSize = 0;
+        try
+        {
+            foreach (var fileSize in fileSizes)
+            {
+                if (fileSize < 0)
+                {
+                    throw new ArgumentException("Torrent refusé : une taille de fichier est négative.", nameof(fileSizes));
+                }
+
+                totalSize = checked(totalSize + fileSize);
+                if (totalSize > MaximumTorrentContentSizeBytes)
+                {
+                    throw new ArgumentException(
+                        $"Torrent refusé : la taille totale dépasse {MaximumTorrentContentSizeBytes / 1024 / 1024 / 1024 / 1024} Tio.",
+                        nameof(fileSizes));
+                }
+            }
+        }
+        catch (OverflowException exception)
+        {
+            throw new ArgumentException("Torrent refusé : la taille totale des fichiers est invalide.", nameof(fileSizes), exception);
         }
     }
 

@@ -100,6 +100,14 @@ public sealed class YoutubeExplodePlaylistAudioDownloaderTests
             cancellationToken.ThrowIfCancellationRequested();
             return Task.FromResult<IReadOnlyList<DownloadRequest>>([]);
         }
+
+        public Task DiscardPartialDownloadAsync(
+            DownloadRequest request,
+            CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class TemporaryDirectory : IDisposable

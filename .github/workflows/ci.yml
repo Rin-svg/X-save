@@ -16,4 +16,4 @@ jobs:
       - run: dotnet restore HyperFetch.slnx
       - run: dotnet build HyperFetch.slnx --configuration Release --no-restore
       - run: dotnet format HyperFetch.slnx --verify-no-changes --no-restore
-      - run: dotnet test HyperFetch.slnx --configuration Release --no-build
+      - run: dotnet test HyperFetch.slnx --configuration Release --no-build --filter "Category!=Network"
