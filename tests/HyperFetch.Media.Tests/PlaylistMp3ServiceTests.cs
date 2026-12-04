@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using HyperFetch.Core.Downloads;
 using HyperFetch.Core.Media;
 using HyperFetch.Media;
 
@@ -21,12 +22,14 @@ public sealed class PlaylistMp3ServiceTests
         var converter = new FfmpegMp3Converter("ffmpeg.exe", runner);
         var service = new PlaylistMp3Service(catalog, downloader, converter);
         using var directory = new TemporaryDirectory();
+        var progressUpdates = new List<PlaylistMp3Progress>();
 
         var conversions = await service.ConvertSelectedAsync(
             new MediaSource("PL1234567890", MediaSourceKind.Playlist),
             new HashSet<string>(["abcdefghijk", "lmnopqrstuv", "wxyzABCDEFG"], StringComparer.Ordinal),
             directory.Path,
-            192);
+            192,
+            progress: new InlineProgress<PlaylistMp3Progress>(progressUpdates.Add));
 
         Assert.Equal(3, conversions.Count);
         Assert.True(conversions[0].Succeeded);
@@ -37,6 +40,11 @@ public sealed class PlaylistMp3ServiceTests
         Assert.Equal("003 - Third.mp3", Path.GetFileName(conversions[2].FilePath));
         Assert.Equal(3, downloader.DownloadedVideoIds.Count);
         Assert.All(downloader.TemporaryAudioPaths, path => Assert.False(File.Exists(path)));
+        Assert.Contains(progressUpdates, update =>
+            update.Video.Id == "abcdefghijk" &&
+            update.Status == "Téléchargement" &&
+            update.BytesReceived == 50 &&
+            update.TotalBytes == 100);
     }
 
     [Fact]
@@ -150,7 +158,8 @@ public sealed class PlaylistMp3ServiceTests
         public async Task DownloadAudioAsync(
             MediaItem video,
             string destinationPath,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            IProgress<DownloadProgress>? progress = null)
         {
             TemporaryAudioPaths.Add(destinationPath);
             DownloadedVideoIds.Add(video.Id);
@@ -160,12 +169,18 @@ public sealed class PlaylistMp3ServiceTests
             }
 
             await File.WriteAllTextAsync(destinationPath, "audio", cancellationToken);
+            progress?.Report(new DownloadProgress(50, 100, 1, false));
             if (_cancellationSource is not null)
             {
                 await _cancellationSource.CancelAsync();
                 cancellationToken.ThrowIfCancellationRequested();
             }
         }
+    }
+
+    private sealed class InlineProgress<T>(Action<T> report) : IProgress<T>
+    {
+        public void Report(T value) => report(value);
     }
 
     private sealed class FakeFfmpegProcessRunner : IFfmpegProcessRunner

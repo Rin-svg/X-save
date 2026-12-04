@@ -16,17 +16,20 @@ public sealed class YoutubeExplodePlaylistAudioDownloaderTests
             downloadService,
             new FakeAudioStreamProvider(streamUri));
         var destinationPath = Path.Combine(directory.Path, "temporary audio.part");
+        var progressUpdates = new List<DownloadProgress>();
 
         await downloader.DownloadAudioAsync(
             new MediaItem("abcdefghijk", "Title", "Artist", null, null),
             destinationPath,
-            CancellationToken.None);
+            CancellationToken.None,
+            new InlineProgress<DownloadProgress>(progressUpdates.Add));
 
         Assert.NotNull(downloadService.Request);
         Assert.Equal(streamUri, downloadService.Request.Source);
         Assert.Equal(directory.Path, downloadService.Request.DestinationDirectory);
         Assert.Equal("temporary audio.part", downloadService.Request.FileName);
         Assert.Equal("audio", await File.ReadAllTextAsync(destinationPath));
+        Assert.Contains(progressUpdates, update => update.BytesReceived == 5 && update.TotalBytes == 10);
     }
 
     [Theory]
@@ -90,6 +93,7 @@ public sealed class YoutubeExplodePlaylistAudioDownloaderTests
             Request = request;
             var filePath = Path.Combine(request.DestinationDirectory, request.FileName!);
             await File.WriteAllTextAsync(filePath, "audio", cancellationToken);
+            progress?.Report(new DownloadProgress(5, 10, 1, false));
             return new DownloadResult(filePath, 5);
         }
 
@@ -108,6 +112,11 @@ public sealed class YoutubeExplodePlaylistAudioDownloaderTests
             cancellationToken.ThrowIfCancellationRequested();
             return Task.CompletedTask;
         }
+    }
+
+    private sealed class InlineProgress<T>(Action<T> report) : IProgress<T>
+    {
+        public void Report(T value) => report(value);
     }
 
     private sealed class TemporaryDirectory : IDisposable

@@ -1,4 +1,5 @@
 using HyperFetch.Core.Media;
+using HyperFetch.Core.Downloads;
 
 namespace HyperFetch.Media;
 
@@ -65,21 +66,25 @@ public sealed class PlaylistMp3Service
 
             foundVideoIds.Add(video.Id);
             progress?.Report(new PlaylistMp3Progress(
-                video, conversions.Count, selectedVideoIds.Count, "Téléchargement et conversion…"));
+                video, conversions.Count, selectedVideoIds.Count, "Téléchargement"));
             var conversion = await ConvertOneAsync(
                 video,
                 playlistIndex,
                 destinationDirectory,
                 bitrateKbps,
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken,
+                progress,
+                conversions.Count,
+                selectedVideoIds.Count)
+                .ConfigureAwait(false);
             conversions.Add(conversion);
             progress?.Report(new PlaylistMp3Progress(
                 video,
                 conversions.Count,
                 selectedVideoIds.Count,
                 conversion.Succeeded ? "Terminé" : "Échec",
-                conversion.FilePath,
-                conversion.Error));
+                FilePath: conversion.FilePath,
+                Error: conversion.Error));
         }
 
         var missingSelections = selectedVideoIds.Except(foundVideoIds, StringComparer.Ordinal).ToArray();
@@ -97,15 +102,54 @@ public sealed class PlaylistMp3Service
         int playlistIndex,
         string destinationDirectory,
         int bitrateKbps,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IProgress<PlaylistMp3Progress>? progress,
+        int completed,
+        int total)
     {
         var temporaryAudioPath = Path.Combine(
             Path.GetTempPath(),
             $"HyperFetch.Media.{Guid.NewGuid():N}.audio");
+        var lastReportedPercent = -1;
+        long lastReportedBytes = 0;
         try
         {
-            await _downloader.DownloadAudioAsync(video, temporaryAudioPath, cancellationToken)
+            await _downloader.DownloadAudioAsync(
+                video,
+                temporaryAudioPath,
+                cancellationToken,
+                new InlineProgress<DownloadProgress>(downloadProgress =>
+                {
+                    if (downloadProgress.TotalBytes is > 0)
+                    {
+                        var percent = (int)Math.Clamp(
+                            (double)downloadProgress.BytesReceived / downloadProgress.TotalBytes.Value * 100,
+                            0,
+                            100);
+                        if (percent == lastReportedPercent)
+                        {
+                            return;
+                        }
+
+                        lastReportedPercent = percent;
+                    }
+                    else if (downloadProgress.BytesReceived - lastReportedBytes < 1024 * 1024 &&
+                             downloadProgress.BytesReceived > lastReportedBytes)
+                    {
+                        return;
+                    }
+
+                    lastReportedBytes = downloadProgress.BytesReceived;
+                    progress?.Report(new PlaylistMp3Progress(
+                        video,
+                        completed,
+                        total,
+                        "Téléchargement",
+                        downloadProgress.BytesReceived,
+                        downloadProgress.TotalBytes));
+                }))
                 .ConfigureAwait(false);
+            progress?.Report(new PlaylistMp3Progress(video, completed, total, "Conversion"));
             var filePath = await _converterFactory().ConvertAsync(
                 temporaryAudioPath,
                 destinationDirectory,
@@ -130,5 +174,10 @@ public sealed class PlaylistMp3Service
                 File.Delete(temporaryAudioPath);
             }
         }
+    }
+
+    private sealed class InlineProgress<T>(Action<T> report) : IProgress<T>
+    {
+        public void Report(T value) => report(value);
     }
 }

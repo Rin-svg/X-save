@@ -15,5 +15,7 @@ public sealed record PlaylistMp3Progress(
     int Completed,
     int Total,
     string Status,
+    long BytesReceived = 0,
+    long? TotalBytes = null,
     string? FilePath = null,
     Exception? Error = null);

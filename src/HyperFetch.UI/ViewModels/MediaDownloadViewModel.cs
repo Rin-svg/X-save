@@ -58,6 +58,7 @@ public partial class MediaDownloadViewModel : ObservableObject
     public int SelectedPlaylistVideoCount => PlaylistVideos.Count(video => video.IsSelected);
     public bool IsPlaylistMode { get; private set; }
     public bool IsVideoMode => !IsPlaylistMode;
+    public bool IsPlaylistProgressVisible => IsPlaylistMode && IsBusy;
     public bool IsSelectAllPlaylistVideos => PlaylistVideos.Count > 0 &&
                                                PlaylistVideos.All(video => video.IsSelected);
     public IReadOnlyList<int> PlaylistBitrates { get; } = [128, 192, 256, 320];
@@ -84,6 +85,15 @@ public partial class MediaDownloadViewModel : ObservableObject
     private int selectedPlaylistBitrate = 192;
 
     [ObservableProperty]
+    private double playlistProgressPercent;
+
+    [ObservableProperty]
+    private bool isPlaylistProgressIndeterminate;
+
+    [ObservableProperty]
+    private string playlistProgressText = string.Empty;
+
+    [ObservableProperty]
     private string mediaStatus = "Collez un lien YouTube, Facebook ou TikTok pour afficher les options disponibles.";
 
     public string DurationText => CurrentVideo?.Duration is { } duration
@@ -98,6 +108,7 @@ public partial class MediaDownloadViewModel : ObservableObject
 
     partial void OnIsBusyChanged(bool value)
     {
+        OnPropertyChanged(nameof(IsPlaylistProgressVisible));
         LoadVideoCommand.NotifyCanExecuteChanged();
         DownloadSelectedCommand.NotifyCanExecuteChanged();
         DownloadPlaylistCommand.NotifyCanExecuteChanged();
@@ -298,6 +309,7 @@ public partial class MediaDownloadViewModel : ObservableObject
         IsPlaylistMode = true;
         OnPropertyChanged(nameof(IsPlaylistMode));
         OnPropertyChanged(nameof(IsVideoMode));
+        OnPropertyChanged(nameof(IsPlaylistProgressVisible));
         OnPropertyChanged(nameof(SelectedPlaylistVideoCount));
         OnPropertyChanged(nameof(IsSelectAllPlaylistVideos));
         MediaStatus = $"{PlaylistVideos.Count} vidéo(s) chargée(s). Décochez celles à exclure, puis téléchargez en MP3.";
@@ -343,6 +355,10 @@ public partial class MediaDownloadViewModel : ObservableObject
         _playlistCancellation = cancellation;
         IsBusy = true;
         var completed = 0;
+        var total = selectedVideos.Length;
+        PlaylistProgressPercent = 0;
+        IsPlaylistProgressIndeterminate = true;
+        PlaylistProgressText = $"Préparation de {total} piste(s)…";
         try
         {
             Directory.CreateDirectory(DestinationDirectory);
@@ -361,6 +377,27 @@ public partial class MediaDownloadViewModel : ObservableObject
                     completed = update.Completed;
                 }
 
+                var trackProgress = update.TotalBytes is > 0
+                    ? Math.Clamp((double)update.BytesReceived / update.TotalBytes.Value, 0, 1)
+                    : 0;
+                PlaylistProgressPercent = Math.Clamp(
+                    (update.Completed + trackProgress) / update.Total * 100,
+                    0,
+                    100);
+                IsPlaylistProgressIndeterminate =
+                    update.Status == "Conversion" ||
+                    (update.Status == "Téléchargement" && update.TotalBytes is not > 0);
+                var trackNumber = Math.Min(update.Completed + 1, update.Total);
+                PlaylistProgressText = update.Status switch
+                {
+                    "Téléchargement" when update.TotalBytes is > 0 =>
+                        $"Piste {trackNumber}/{update.Total} · {FormatBytes(update.BytesReceived)} / {FormatBytes(update.TotalBytes.Value)}",
+                    "Téléchargement" =>
+                        $"Piste {trackNumber}/{update.Total} · téléchargé {FormatBytes(update.BytesReceived)}",
+                    "Conversion" =>
+                        $"Piste {trackNumber}/{update.Total} · conversion MP3…",
+                    _ => $"Piste {update.Completed}/{update.Total} · {update.Status}"
+                };
                 MediaStatus = $"Playlist : {update.Completed}/{update.Total} terminée(s) — {update.Video.Title} : {update.Status}";
             });
             var results = await _playlistMp3Service.ConvertSelectedAsync(
@@ -372,6 +409,9 @@ public partial class MediaDownloadViewModel : ObservableObject
                 progress);
             var successes = results.Count(result => result.Succeeded);
             var failures = results.Count - successes;
+            PlaylistProgressPercent = 100;
+            IsPlaylistProgressIndeterminate = false;
+            PlaylistProgressText = $"{results.Count}/{total} piste(s) traitée(s) · {successes} réussie(s), {failures} échec(s)";
             MediaStatus = failures == 0
                 ? $"Playlist terminée : {successes} fichier(s) MP3 enregistré(s) dans {DestinationDirectory}."
                 : $"Playlist terminée avec {failures} échec(s) : {successes}/{results.Count} fichier(s) MP3 créé(s). Consultez l’état de chaque vidéo.";
@@ -402,6 +442,20 @@ public partial class MediaDownloadViewModel : ObservableObject
     private void CancelPlaylist() => _playlistCancellation?.Cancel();
 
     private bool CanCancelPlaylist() => IsBusy && _playlistCancellation is not null;
+
+    private static string FormatBytes(long bytes)
+    {
+        string[] units = ["o", "Ko", "Mo", "Go", "To"];
+        var size = Math.Max(0, (double)bytes);
+        var unit = 0;
+        while (size >= 1024 && unit < units.Length - 1)
+        {
+            size /= 1024;
+            unit++;
+        }
+
+        return $"{size:0.0} {units[unit]}";
+    }
 
     [RelayCommand]
     private void SelectAudioChoice(MediaStreamChoiceViewModel? choice)
@@ -671,6 +725,7 @@ public partial class MediaDownloadViewModel : ObservableObject
             IsPlaylistMode = false;
             OnPropertyChanged(nameof(IsPlaylistMode));
             OnPropertyChanged(nameof(IsVideoMode));
+            OnPropertyChanged(nameof(IsPlaylistProgressVisible));
             PlaylistVideos.Clear();
             OnPropertyChanged(nameof(SelectedPlaylistVideoCount));
             OnPropertyChanged(nameof(IsSelectAllPlaylistVideos));

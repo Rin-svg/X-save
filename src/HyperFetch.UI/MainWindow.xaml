@@ -650,6 +650,7 @@
                                         <RowDefinition Height="Auto" />
                                         <RowDefinition Height="Auto" />
                                         <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
                                     </Grid.RowDefinitions>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
@@ -690,6 +691,39 @@
                                         <TextBlock Text="kbit/s" VerticalAlignment="Center"
                                                    Margin="5,0,0,0"
                                                    Foreground="{StaticResource TextSecondaryBrush}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="3" Grid.ColumnSpan="2" Margin="0,10,0,0">
+                                        <StackPanel.Style>
+                                            <Style TargetType="{x:Type StackPanel}">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding MediaDownload.IsPlaylistProgressVisible}" Value="True">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </StackPanel.Style>
+                                        <TextBlock Text="{Binding MediaDownload.PlaylistProgressText}"
+                                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                                   FontSize="10" Margin="0,0,0,5"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <ProgressBar x:Name="PlaylistDownloadProgressBar"
+                                                     Height="8" Minimum="0" Maximum="100"
+                                                     Value="{Binding MediaDownload.PlaylistProgressPercent}"
+                                                     IsIndeterminate="{Binding MediaDownload.IsPlaylistProgressIndeterminate}"
+                                                     Background="#1B2A31"
+                                                     Foreground="{StaticResource AccentBrush}">
+                                            <ProgressBar.Style>
+                                                <Style TargetType="{x:Type ProgressBar}">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding MediaDownload.IsPlaylistProgressVisible}" Value="True">
+                                                            <Setter Property="Visibility" Value="Visible" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </ProgressBar.Style>
+                                        </ProgressBar>
                                     </StackPanel>
                                 </Grid>
                             </Border>

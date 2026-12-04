@@ -63,6 +63,7 @@ public sealed class DownloadListVirtualizationTests
                 Assert.Contains("VideoChoicesPanel", renderedNames);
                 Assert.Contains("MediaDownloadButton", renderedNames);
                 Assert.Contains("PlaylistVideosGrid", renderedNames);
+                Assert.Contains("PlaylistDownloadProgressBar", renderedNames);
 
                 var settingsTab = tabs.Items.Cast<TabItem>()
                     .Single(tab => Equals(tab.Header, "Paramètres"));

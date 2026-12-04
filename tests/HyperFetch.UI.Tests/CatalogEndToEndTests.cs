@@ -541,7 +541,8 @@ public sealed class CatalogEndToEndTests
         public Task DownloadAudioAsync(
             MediaItem video,
             string destinationPath,
-            CancellationToken cancellationToken) =>
+            CancellationToken cancellationToken,
+            IProgress<DownloadProgress>? progress = null) =>
             throw new NotSupportedException();
     }
 }

@@ -24,7 +24,8 @@ public sealed class YoutubeExplodePlaylistAudioDownloader : IPlaylistAudioDownlo
     public async Task DownloadAudioAsync(
         MediaItem video,
         string destinationPath,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IProgress<DownloadProgress>? progress = null)
     {
         ArgumentNullException.ThrowIfNull(video);
         ArgumentException.ThrowIfNullOrWhiteSpace(destinationPath);
@@ -50,6 +51,7 @@ public sealed class YoutubeExplodePlaylistAudioDownloader : IPlaylistAudioDownlo
 
         var result = await _downloadService.DownloadAsync(
             new DownloadRequest(streamUri, destinationDirectory, Path.GetFileName(fullDestinationPath)),
+            progress,
             cancellationToken: cancellationToken).ConfigureAwait(false);
 
         if (!Path.GetFullPath(result.FilePath).Equals(fullDestinationPath, StringComparison.OrdinalIgnoreCase))
