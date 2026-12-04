@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\HyperFetch.Core\HyperFetch.Core.csproj" />
+    <ProjectReference Include="..\HyperFetch.Catalog\HyperFetch.Catalog.csproj" />
     <ProjectReference Include="..\HyperFetch.Downloads\HyperFetch.Downloads.csproj" />
     <ProjectReference Include="..\HyperFetch.Infrastructure\HyperFetch.Infrastructure.csproj" />
     <ProjectReference Include="..\HyperFetch.Torrents\HyperFetch.Torrents.csproj" />

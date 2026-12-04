@@ -149,7 +149,7 @@ Par conséquent :
 | **J1** | Socle + gestionnaire de téléchargements (clone IDM) + benchmark | XL | ✅ Terminé |
 | **J2** | Client BitTorrent (clone uTorrent) | L | 🟡 En cours — environ 50 % |
 | **J3** | YouTube : vidéos et playlists → MP3 | L | 🟡 En cours — environ 75 % |
-| **J4** | Catalogue de repacks (sources externes) | M | ⬜ À faire |
+| **J4** | Catalogue de repacks (sources externes) | M | 🟡 En cours — RSS/Atom |
 | **J5** | Fonctionnalités complémentaires + finalisation | L | ⬜ À faire |
 
 *Les jalons se suivent dans cet ordre : J2, J3 et J4 dépendent des contrats et du moteur posés au J1.*
@@ -233,6 +233,8 @@ Par conséquent :
 - [ ] Un flux RSS de test (local) est lu et affiché ; un flux malformé ou énorme est refusé proprement.
 - [ ] Un lien magnet et un lien HTTP d'une entrée partent vers le bon module.
 - [ ] Si le site change sa structure, l'application affiche « source illisible » et journalise la cause (voir §9).
+
+**Avancement J4 (premier incrément) :** un écran Catalogue lit des flux RSS/Atom configurés par URL, avec recherche et pagination, puis route les liens magnet vers BitTorrent, les fichiers `.torrent` vers leur module et les liens de téléchargement HTTP vers la file J1. Le parseur borne les réponses à 2 Mio et 500 entrées, applique un délai maximal, interdit les DTD et nettoie le texte affiché ; des tests couvrent RSS, Atom, liens dangereux, XML malformé et réponses trop volumineuses. Le parseur générique de pages HTML et les validations de parcours complet restent à réaliser.
 
 ### Jalon 5 — Fonctionnalités complémentaires + finalisation
 

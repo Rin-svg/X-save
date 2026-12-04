@@ -6,8 +6,10 @@ using System.Threading.Channels;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using HyperFetch.Core.Downloads;
+using HyperFetch.Core.Catalog;
 using HyperFetch.Core.Torrents;
 using HyperFetch.Downloads;
+using HyperFetch.Torrents;
 using Microsoft.Win32;
 using Microsoft.Extensions.Logging;
 using System.Windows;
@@ -19,6 +21,7 @@ public partial class MainViewModel : ObservableObject
 {
     private readonly IDownloadService _downloadService;
     private readonly ITorrentService _torrentService;
+    private readonly HttpClient _httpClient;
     private readonly ILogger<MainViewModel> _logger;
     private readonly Dispatcher _dispatcher;
     private readonly DispatcherTimer _torrentRefreshTimer;
@@ -30,14 +33,19 @@ public partial class MainViewModel : ObservableObject
     public MainViewModel(
         IDownloadService downloadService,
         ITorrentService torrentService,
+        ICatalogSource catalogSource,
+        HttpClient httpClient,
         HttpDownloadOptions options,
         UserSettings settings,
-        ILogger<MainViewModel> logger)
+        ILogger<MainViewModel> logger,
+        ILoggerFactory loggerFactory)
     {
         _downloadService = downloadService;
         _torrentService = torrentService;
+        _httpClient = httpClient;
         _logger = logger;
         Settings = settings;
+        Catalog = new CatalogViewModel(catalogSource, loggerFactory.CreateLogger<CatalogViewModel>(), OpenCatalogLinkAsync);
         enableDht = settings.EnableDht;
         enablePeerExchange = settings.EnablePeerExchange;
         _dispatcher = Application.Current?.Dispatcher ?? Dispatcher.CurrentDispatcher;
@@ -53,6 +61,8 @@ public partial class MainViewModel : ObservableObject
     public ObservableCollection<DownloadEntryViewModel> Downloads { get; } = [];
     public ObservableCollection<TorrentSnapshot> Torrents { get; } = [];
     public ObservableCollection<TorrentFileSelectionViewModel> TorrentFiles { get; } = [];
+
+    public CatalogViewModel Catalog { get; }
 
     public UserSettings Settings { get; }
 
@@ -381,6 +391,108 @@ public partial class MainViewModel : ObservableObject
     }
 
     private bool CanAddDownload() => !string.IsNullOrWhiteSpace(Url);
+
+    private async Task OpenCatalogLinkAsync(CatalogLink link, CancellationToken cancellationToken)
+    {
+        switch (link.Kind)
+        {
+            case CatalogLinkKind.HttpDownload:
+                AddDownloadFromUrl(link.Uri.AbsoluteUri);
+                break;
+            case CatalogLinkKind.Magnet:
+                {
+                    var torrent = await _torrentService.OpenMagnetAsync(
+                        link.Uri.AbsoluteUri,
+                        TorrentDestinationDirectory,
+                        cancellationToken);
+                    Torrents.Insert(0, torrent);
+                    Status = "Métadonnées magnet reçues. Téléchargement démarré.";
+                    break;
+                }
+            case CatalogLinkKind.TorrentFile:
+                await OpenCatalogTorrentFileAsync(link.Uri, cancellationToken);
+                break;
+            default:
+                throw new InvalidOperationException("Cette entrée ne contient pas de lien de téléchargement.");
+        }
+    }
+
+    private async Task OpenCatalogTorrentFileAsync(Uri torrentUri, CancellationToken cancellationToken)
+    {
+        var temporaryDirectory = Path.Combine(
+            Path.GetTempPath(),
+            $"HyperFetch.Catalog.{Guid.NewGuid():N}");
+        Directory.CreateDirectory(temporaryDirectory);
+        var torrentPath = Path.Combine(temporaryDirectory, "catalog.torrent");
+
+        try
+        {
+            using var response = await _httpClient.GetAsync(
+                torrentUri,
+                HttpCompletionOption.ResponseHeadersRead,
+                cancellationToken);
+            response.EnsureSuccessStatusCode();
+            if (response.RequestMessage?.RequestUri is not { } finalUri ||
+                (finalUri.Scheme != Uri.UriSchemeHttp && finalUri.Scheme != Uri.UriSchemeHttps))
+            {
+                throw new InvalidDataException("Le lien torrent redirige vers un schéma non autorisé.");
+            }
+
+            var maximumSize = TorrentPathValidator.MaximumTorrentFileSizeBytes;
+            if (response.Content.Headers.ContentLength is { } contentLength &&
+                (contentLength <= 0 || contentLength > maximumSize))
+            {
+                throw new InvalidDataException("La taille du fichier torrent dépasse la limite autorisée.");
+            }
+
+            await using var responseStream = await response.Content.ReadAsStreamAsync(cancellationToken);
+            await using var output = new FileStream(
+                torrentPath,
+                FileMode.CreateNew,
+                FileAccess.Write,
+                FileShare.None,
+                bufferSize: 81920,
+                FileOptions.Asynchronous);
+            var buffer = new byte[81920];
+            long totalBytes = 0;
+            while (true)
+            {
+                var bytesRead = await responseStream.ReadAsync(buffer, cancellationToken);
+                if (bytesRead == 0)
+                {
+                    break;
+                }
+
+                totalBytes += bytesRead;
+                if (totalBytes > maximumSize)
+                {
+                    throw new InvalidDataException("La taille du fichier torrent dépasse la limite autorisée.");
+                }
+
+                await output.WriteAsync(buffer.AsMemory(0, bytesRead), cancellationToken);
+            }
+
+            if (totalBytes == 0)
+            {
+                throw new InvalidDataException("Le serveur a renvoyé un fichier torrent vide.");
+            }
+
+            await output.FlushAsync(cancellationToken);
+            var torrent = await _torrentService.OpenTorrentAsync(
+                torrentPath,
+                TorrentDestinationDirectory,
+                cancellationToken);
+            Torrents.Insert(0, torrent);
+            Status = "Fichier torrent chargé depuis le catalogue.";
+        }
+        finally
+        {
+            if (Directory.Exists(temporaryDirectory))
+            {
+                Directory.Delete(temporaryDirectory, recursive: true);
+            }
+        }
+    }
 
     [RelayCommand(CanExecute = nameof(CanAddDownload))]
     private void AddDownload()
