@@ -47,6 +47,8 @@ public partial class MediaDownloadViewModel : ObservableObject
 
     public ObservableCollection<MediaStreamChoiceViewModel> AudioChoices { get; } = [];
     public ObservableCollection<MediaStreamChoiceViewModel> VideoChoices { get; } = [];
+    public bool IsAudioChoicesEnabled => SelectedVideoChoice is null;
+    public bool IsVideoChoicesEnabled => SelectedAudioChoice is null;
 
     [ObservableProperty]
     private string mediaUrl = string.Empty;
@@ -190,16 +192,9 @@ public partial class MediaDownloadViewModel : ObservableObject
             }
             else
             {
-                SelectedVideoChoice = VideoChoices
-                    .OrderBy(choice => Math.Abs((choice.Stream.Height ?? 360) - 360))
-                    .First();
-                SelectVideoChoice(SelectedVideoChoice);
-                MediaStatus = "Vidéo prête : choisissez la qualité audio et vidéo, puis téléchargez.";
+                MediaStatus = "Vidéo prête : choisissez une qualité audio ou vidéo, puis téléchargez.";
             }
 
-            SelectedAudioChoice = AudioChoices.FirstOrDefault(choice => choice.Format == "MP3")
-                ?? AudioChoices.FirstOrDefault();
-            SelectAudioChoice(SelectedAudioChoice);
             CurrentVideo = video;
         }
         catch (Exception exception)
@@ -247,6 +242,16 @@ public partial class MediaDownloadViewModel : ObservableObject
             item.IsSelected = item == choice;
         }
 
+        if (choice is not null)
+        {
+            foreach (var item in VideoChoices)
+            {
+                item.IsSelected = false;
+            }
+
+            SelectedVideoChoice = null;
+        }
+
         SelectedAudioChoice = choice;
     }
 
@@ -258,7 +263,37 @@ public partial class MediaDownloadViewModel : ObservableObject
             item.IsSelected = item == choice;
         }
 
+        if (choice is not null)
+        {
+            foreach (var item in AudioChoices)
+            {
+                item.IsSelected = false;
+            }
+
+            SelectedAudioChoice = null;
+        }
+
         SelectedVideoChoice = choice;
+    }
+
+    [RelayCommand]
+    private void EnableAudioChoices()
+    {
+        SelectedVideoChoice = null;
+        foreach (var item in VideoChoices)
+        {
+            item.IsSelected = false;
+        }
+    }
+
+    [RelayCommand]
+    private void EnableVideoChoices()
+    {
+        SelectedAudioChoice = null;
+        foreach (var item in AudioChoices)
+        {
+            item.IsSelected = false;
+        }
     }
 
     private void LoadGenericChoices(YtDlpMediaInfo media)
@@ -320,18 +355,6 @@ public partial class MediaDownloadViewModel : ObservableObject
                 $"{format.Height}p"));
         }
 
-        SelectedAudioChoice = AudioChoices.FirstOrDefault();
-        SelectedVideoChoice = VideoChoices
-            .OrderBy(choice => Math.Abs((choice.Stream.Height ?? 360) - 360))
-            .FirstOrDefault();
-        if (SelectedAudioChoice is not null)
-        {
-            SelectAudioChoice(SelectedAudioChoice);
-        }
-        if (SelectedVideoChoice is not null)
-        {
-            SelectVideoChoice(SelectedVideoChoice);
-        }
     }
 
     private static bool IsYoutubeUrl(string value)
@@ -480,10 +503,17 @@ public partial class MediaDownloadViewModel : ObservableObject
     }
 
     partial void OnSelectedAudioChoiceChanged(MediaStreamChoiceViewModel? value) =>
-        DownloadSelectedCommand.NotifyCanExecuteChanged();
+        NotifySelectionChanged();
 
     partial void OnSelectedVideoChoiceChanged(MediaStreamChoiceViewModel? value) =>
+        NotifySelectionChanged();
+
+    private void NotifySelectionChanged()
+    {
+        OnPropertyChanged(nameof(IsAudioChoicesEnabled));
+        OnPropertyChanged(nameof(IsVideoChoicesEnabled));
         DownloadSelectedCommand.NotifyCanExecuteChanged();
+    }
 
     partial void OnDestinationDirectoryChanged(string value) =>
         DownloadSelectedCommand.NotifyCanExecuteChanged();
